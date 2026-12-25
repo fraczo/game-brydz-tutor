@@ -37,3 +37,4 @@ export interface KnowledgeContext {
   /** Publiczne dane rozdania: rozdający, strefa, konwencje. */
   readonly board: { readonly dealer: Seat; readonly vulnerable: readonly Side[] };
 }
+export * from "./bidding-types.js";

@@ -2,16 +2,18 @@
 
 Gra do nauki brydża przy stole: tablet pokazuje informacje jak przy prawdziwym stole, każdy gracz obsługuje swoje karty i ruchy z telefonu. Serwer na Dockerze w sieci LAN, HTTP/WS bez TLS.
 
-Wymagania: [docs/SRS.md](docs/SRS.md). Zasady gry: [docs/RULES.md](docs/RULES.md). Projekt: [docs/superpowers/specs/2026-12-25-brydz-tutor-design.md](docs/superpowers/specs/2026-12-25-brydz-tutor-design.md). Decyzje: [docs/ADR/](docs/ADR/).
+Wymagania: [docs/SRS.md](docs/SRS.md), śledzenie: [docs/traceability.md](docs/traceability.md). Kontrakt sieciowy: [docs/API.md](docs/API.md). Wdrożenie: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Zasady gry: [docs/RULES.md](docs/RULES.md). Projekt: [docs/superpowers/specs/2026-12-25-brydz-tutor-design.md](docs/superpowers/specs/2026-12-25-brydz-tutor-design.md). Decyzje: [docs/ADR/](docs/ADR/).
 
 ## Polecenia
 ```bash
 corepack pnpm install
-corepack pnpm dev
+corepack pnpm dev            # serwer (port 8082) z przeładowaniem
+corepack pnpm dev:client     # Vite na :5173, proxy do serwera
 corepack pnpm typecheck
 corepack pnpm test
-corepack pnpm build
-docker compose up -d --build   # port 8082
+corepack pnpm sim --games 10000
+corepack pnpm build          # klient, potem bundle serwera
+docker compose up -d --build
 ```
 
 ## Twarde reguły

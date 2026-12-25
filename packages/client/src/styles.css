@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: radial-gradient(circle at 50% 30%, #1f5e3e 0%, #0f3a26 60%, #0a2419 100%);
+  color: #f5efe0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.suit-red { color: #e0553f; }
+.suit-black { color: #f5efe0; }

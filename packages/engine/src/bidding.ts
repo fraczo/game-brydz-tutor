@@ -1,23 +1,10 @@
-import { nextSeat, sideOf, STRAINS, type Seat, type Strain } from "@brydz/core";
+import { nextSeat, sideOf, STRAINS, type Bid, type Contract, type Level, type Seat, type Strain } from "@brydz/core";
 
-export type Bid =
-  | { kind: "pass" }
-  | { kind: "double" }
-  | { kind: "redouble" }
-  | { kind: "contract"; level: 1 | 2 | 3 | 4 | 5 | 6 | 7; strain: Strain };
+export type { Bid, Contract };
 
 export interface AuctionEntry {
   seat: Seat;
   bid: Bid;
-}
-
-export interface Contract {
-  level: 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  strain: Strain;
-  /** Stan kontry: bez zmian, skontrowana albo zrekontrowana. */
-  modifier: "" | "X" | "XX";
-  /** Rozgrywający: pierwszy z drużyny kontraktu, który zadeklarował ostateczną odmianę. */
-  declarer: Seat;
 }
 
 export type AuctionStatus =
@@ -105,7 +92,7 @@ export function legalBids(dealer: Seat, entries: readonly AuctionEntry[], seat: 
   const out: Bid[] = [{ kind: "pass" }];
   for (let level = 1; level <= 7; level++) {
     for (const strain of STRAINS) {
-      const bid: Bid = { kind: "contract", level: level as 1, strain };
+      const bid: Bid = { kind: "contract", level: level as Level, strain };
       if (isLegalBid(dealer, entries, seat, bid)) out.push(bid);
     }
   }

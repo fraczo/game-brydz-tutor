@@ -5,5 +5,8 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "dependencies": {"@brydz/core": "workspace:*", "@brydz/tutor": "workspace:*"}
+  "dependencies": {
+    "@brydz/core": "workspace:*",
+    "@brydz/tutor": "workspace:*"
+  }
 }

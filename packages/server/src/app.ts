@@ -1,24 +1,157 @@
-import Fastify from "fastify";
+import { networkInterfaces } from "node:os";
+import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
-import { PROTOCOL_VERSION, ENGINE_VERSION } from "@brydz/core";
+import { Server as SocketServer, type Socket } from "socket.io";
+import qrcode from "qrcode";
+import { PROTOCOL_VERSION, ENGINE_VERSION, SEATS, type Seat } from "@brydz/core";
+import type { ClientMessage, ServerMessage } from "@brydz/protocol";
+import type { ScoringMode } from "@brydz/engine";
+import type { Store } from "./db.js";
+import { Room } from "./room.js";
+import { Rooms } from "./rooms.js";
+import { playerView, tableView } from "./views.js";
 
 export interface AppOptions {
-  /** Katalog ze zbudowanym klientem; brak = tylko API. */
+  store: Store | null;
+  port: number;
   staticDir?: string;
+  publicHost?: string | null;
+  botDelayMs?: number;
 }
 
-export function buildApp(opts: AppOptions = {}) {
-  const app = Fastify({ logger: false });
+interface Conn {
+  socket: Socket;
+  role: "table" | "phone" | null;
+  roomCode: string | null;
+  token: string | null;
+}
 
-  app.get("/api/health", async () => ({
-    status: "ok",
-    protocolVersion: PROTOCOL_VERSION,
-    engineVersion: ENGINE_VERSION,
-  }));
+/** Adres IPv4 w sieci LAN (preferowane sieci prywatne, bez Dockera/WSL). */
+export function lanIp(): string | null {
+  const candidates: string[] = [];
+  for (const [name, addrs] of Object.entries(networkInterfaces())) {
+    if (/docker|veth|br-|vEthernet \(WSL|vboxnet|vmnet/i.test(name)) continue;
+    for (const a of addrs ?? []) if (a.family === "IPv4" && !a.internal) candidates.push(a.address);
+  }
+  const score = (ip: string) => (ip.startsWith("192.168.") ? 0 : ip.startsWith("10.") ? 1 : 2);
+  return candidates.sort((a, b) => score(a) - score(b))[0] ?? null;
+}
+
+export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInstance; rooms: Rooms; io: SocketServer }> {
+  const app = Fastify({ logger: false });
+  const conns = new Set<Conn>();
+
+  const broadcast = (room: Room) => {
+    for (const c of conns) {
+      if (c.roomCode !== room.code || !c.role) continue;
+      if (c.role === "table") send(c.socket, { type: "table", view: tableView(room) });
+      else send(c.socket, { type: "player", view: playerView(room, room.seatOfToken(c.token)) });
+    }
+  };
+
+  const rooms = new Rooms({ store: opts.store, botDelayMs: opts.botDelayMs, onChange: broadcast });
+  rooms.restoreAll();
+
+  app.get("/api/health", async () => ({ status: "ok", protocolVersion: PROTOCOL_VERSION, engineVersion: ENGINE_VERSION }));
+
+  app.post<{ Body: { scoring?: ScoringMode } }>("/api/rooms", async (req) => {
+    const scoring = req.body?.scoring === "punktowy" ? "punktowy" : "robra";
+    const room = rooms.create(scoring);
+    return { code: room.code };
+  });
+
+  app.get<{ Params: { code: string } }>("/api/rooms/:code", async (req, reply) => {
+    const room = rooms.get(req.params.code);
+    if (!room) return reply.code(404).send({ exists: false });
+    return { exists: true, code: room.code };
+  });
+
+  app.get<{ Querystring: { text: string } }>("/api/qr", async (req, reply) => {
+    const text = String(req.query.text ?? "").slice(0, 300);
+    if (!text) return reply.code(400).send("brak tekstu");
+    const svg = await qrcode.toString(text, { type: "svg", margin: 1 });
+    return reply.type("image/svg+xml").send(svg);
+  });
+
+  app.get("/api/connect", async () => {
+    const ip = opts.publicHost || lanIp() || "localhost";
+    return { ip, port: opts.port, base: `http://${ip}:${opts.port}` };
+  });
 
   if (opts.staticDir) {
-    app.register(fastifyStatic, { root: opts.staticDir, prefix: "/" });
+    await app.register(fastifyStatic, { root: opts.staticDir, prefix: "/", index: ["index.html"] });
+    app.get("/stol", async (_req, reply) => reply.redirect("/stol/"));
+    app.get("/graj", async (_req, reply) => reply.redirect("/graj/"));
   }
 
-  return app;
+  await app.ready();
+  const io = new SocketServer(app.server, { serveClient: false });
+
+  io.on("connection", (socket) => {
+    const conn: Conn = { socket, role: null, roomCode: null, token: null };
+    conns.add(conn);
+
+    socket.on("message", (msg: ClientMessage) => {
+      handle(conn, msg).catch((err) => send(socket, { type: "error", message: String(err?.message ?? err) }));
+    });
+
+    socket.on("disconnect", () => {
+      const room = conn.roomCode ? rooms.get(conn.roomCode) : undefined;
+      const seat = room?.seatOfToken(conn.token) ?? null;
+      conns.delete(conn);
+      if (room && seat) {
+        room.setOnline(seat, false);
+        broadcast(room);
+      }
+    });
+  });
+
+  async function handle(conn: Conn, msg: ClientMessage): Promise<void> {
+    const { socket } = conn;
+    if (msg.type === "join") {
+      const room = rooms.get(String(msg.roomCode));
+      if (!room) return send(socket, { type: "error", message: "nie ma takiego pokoju" });
+      conn.roomCode = room.code;
+      conn.role = msg.role;
+      conn.token = msg.role === "phone" && typeof msg.token === "string" ? msg.token : null;
+      const seat = room.seatOfToken(conn.token);
+      if (seat) room.setOnline(seat, true);
+      send(socket, { type: "joined", roomCode: room.code, token: conn.token, seat });
+      broadcast(room);
+      return;
+    }
+    const room = conn.roomCode ? rooms.get(conn.roomCode) : undefined;
+    if (!room) return send(socket, { type: "error", message: "najpierw dołącz do pokoju" });
+
+    if (msg.type === "sit") {
+      if (conn.role !== "phone") return send(socket, { type: "error", message: "tylko telefon siada przy stole" });
+      if (!SEATS.includes(msg.seat as Seat)) return send(socket, { type: "error", message: "zły kierunek" });
+      const name = String(msg.name ?? "").trim().slice(0, 20) || `Gracz ${msg.seat}`;
+      const err = await room.setSeat(conn.token, msg.seat, { controller: "human", name });
+      if (err) return send(socket, { type: "error", message: err });
+      conn.token = room.seats[msg.seat].token;
+      room.setOnline(msg.seat, true);
+      send(socket, { type: "joined", roomCode: room.code, token: conn.token, seat: msg.seat });
+      return;
+    }
+    if (msg.type === "set_controller") {
+      const err = await room.setSeat(conn.token, msg.seat, { controller: msg.controller });
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
+    if (msg.type === "next_deal") {
+      const err = await room.nextDeal();
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
+    const err = await room.submit(conn.token, msg);
+    if (err) send(socket, { type: "error", message: err });
+  }
+
+  return { app, rooms, io };
 }
+
+function send(socket: Socket, msg: ServerMessage): void {
+  socket.emit("message", msg);
+}
+
