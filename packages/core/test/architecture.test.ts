@@ -16,7 +16,7 @@ function sourceFiles(dir: string): string[] {
   for (const entry of readdirSync(dir)) {
     const p = join(dir, entry);
     if (statSync(p).isDirectory()) out.push(...sourceFiles(p));
-    else if (p.endsWith(".ts")) out.push(p);
+    else if (/\.tsx?$/.test(p)) out.push(p);
   }
   return out;
 }

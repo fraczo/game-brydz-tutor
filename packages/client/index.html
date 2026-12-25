@@ -2,13 +2,16 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Trener brydża</title>
+    <script type="module" src="./src/start.ts"></script>
   </head>
   <body>
-    <main style="font-family: system-ui; padding: 2rem">
-      <h1>Trener brydża</h1>
-      <p><a href="/stol/">Stół (tablet)</a> · <a href="/graj/">Telefon</a></p>
+    <main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-4">
+      <h1 class="text-3xl font-bold text-accent-text">Trener brydża</h1>
+      <p class="text-muted">Stół otwórz na tablecie lub komputerze. Każdy gracz dołącza ze swojego telefonu.</p>
+      <a class="rounded-xl bg-accent px-5 py-4 text-lg font-semibold text-accent-ink" href="/stol/">Otwórz stół</a>
+      <a class="rounded-xl bg-control px-5 py-4 text-lg font-semibold text-ink" href="/graj/">Dołącz do gry</a>
     </main>
   </body>
 </html>

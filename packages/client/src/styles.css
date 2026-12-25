@@ -1,16 +1,189 @@
 @import "tailwindcss";
 
+/*
+ * System projektowy. Kolory tylko przez tokeny (klasy bg-surface, text-muted itd.), nigdy z palety Tailwinda.
+ * Motyw ustawia lib/theme.ts atrybutem data-theme. Kontrast par pilnuje test/contrast.test.ts.
+ */
 :root {
   color-scheme: dark;
+  --bg: #0f3a26;
+  --bg-from: #1b5236;
+  --bg-to: #0a2419;
+  --surface: #0b2a1c;
+  --control: #24503a;
+  --control-off: #143725;
+  --felt: #12503a;
+  --line: #3d6b54;
+  --ink: #f5efe0;
+  --muted: #b9d3c4;
+  --off: #7f9c8c;
+  --accent: #fcd34d;
+  --accent-ink: #0b2a1c;
+  --accent-text: #fde68a;
+  --info: #7dd3fc;
+  --info-ink: #082f49;
+  --note: #0c4a6e;
+  --note-ink: #e0f2fe;
+  --danger: #7f1d1d;
+  --danger-ink: #fee2e2;
+  --success: #065f46;
+  --success-ink: #d1fae5;
+  --suit-red: #fca5a5;
+  --focus: #ffffff;
 }
-html, body, #root {
-  height: 100%;
-  margin: 0;
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eaf3ed;
+  --bg-from: #f7fbf8;
+  --bg-to: #dcebe1;
+  --surface: #ffffff;
+  --control: #d3e5da;
+  --control-off: #e6eee9;
+  --felt: #c6e0d1;
+  --line: #8fb09e;
+  --ink: #10291c;
+  --muted: #3a5647;
+  --off: #6f8579;
+  --accent: #a34a06;
+  --accent-ink: #ffffff;
+  --accent-text: #8a3f05;
+  --info: #075985;
+  --info-ink: #ffffff;
+  --note: #e0f2fe;
+  --note-ink: #0c4a6e;
+  --danger: #fee2e2;
+  --danger-ink: #7f1d1d;
+  --success: #d1fae5;
+  --success-ink: #064e3b;
+  --suit-red: #b91c1c;
+  --focus: #10291c;
 }
-body {
-  background: radial-gradient(circle at 50% 30%, #1f5e3e 0%, #0f3a26 60%, #0a2419 100%);
-  color: #f5efe0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-control: var(--control);
+  --color-control-off: var(--control-off);
+  --color-felt: var(--felt);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-off: var(--off);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-info: var(--info);
+  --color-info-ink: var(--info-ink);
+  --color-note: var(--note);
+  --color-note-ink: var(--note-ink);
+  --color-danger: var(--danger);
+  --color-danger-ink: var(--danger-ink);
+  --color-success: var(--success);
+  --color-success-ink: var(--success-ink);
+  --color-suit-red: var(--suit-red);
+  /* Karta jest biała w obu motywach. */
+  --color-card: #ffffff;
+  --color-card-red: #c81e1e;
+  --color-card-black: #18181b;
 }
-.suit-red { color: #e0553f; }
-.suit-black { color: #f5efe0; }
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+  }
+  body {
+    background: var(--bg) radial-gradient(circle at 50% 30%, var(--bg-from) 0%, var(--bg) 60%, var(--bg-to) 100%) fixed;
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    overflow-wrap: anywhere;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * Ekran gry na telefonie. Od 320×568 mieści się bez przewijania; przy dużym powiększeniu
+   * strona się przewija, zamiast ucinać przyciski.
+   */
+  .phone-game {
+    --hand-row: 2.75rem;
+    --hand-row-compact: 1.75rem;
+    box-sizing: border-box;
+    display: grid;
+    min-height: 100dvh;
+    max-width: 44rem;
+    margin-inline: auto;
+    padding: max(0.625rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+      max(0.625rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    gap: 0.375rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr auto;
+    grid-template-areas: "head" "info" "actions" "auction" "play" "hand";
+  }
+  .bid-grid {
+    display: grid;
+    gap: 0.25rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(7, minmax(1.5rem, 1fr));
+  }
+  @media (max-height: 600px) {
+    .phone-game {
+      --hand-row: 2.5rem;
+      --hand-row-compact: 1.5rem;
+      gap: 0.25rem;
+    }
+    .bid-grid {
+      gap: 2px;
+    }
+  }
+  /* Telefon poziomo i komputer: licytacja lub lewa obok ręki. */
+  @media (min-width: 600px) and (max-height: 600px), (min-width: 1024px) {
+    .phone-game {
+      max-width: 72rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto 1fr;
+      grid-template-areas: "head play" "info play" "actions play" "auction play" "hand play";
+    }
+  }
+  @media (min-width: 700px) and (min-height: 700px) {
+    .phone-game {
+      --hand-row: 3.75rem;
+      --hand-row-compact: 2.5rem;
+      gap: 0.75rem;
+      padding-block: 1.5rem;
+    }
+  }
+  @media (min-width: 600px) and (max-height: 600px) {
+    .phone-game {
+      --hand-row: 2.2rem;
+      column-gap: 1rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .phone-game {
+      column-gap: 2rem;
+    }
+  }
+}

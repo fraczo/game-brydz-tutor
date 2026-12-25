@@ -131,6 +131,16 @@ describe("telefon i miejsce", () => {
     expect(view.hand).toHaveLength(13);
   });
 
+  it("po zajęciu miejsca telefon od razu widzi swoje miejsce, także gdy nikt nie wykonuje ruchu", async () => {
+    await startServer(1_000_000);
+    const code = await createRoom();
+    const phone = open();
+    phone.send({ type: "join", roomCode: code, role: "phone" });
+    phone.send({ type: "sit", seat: "S", name: "Ala" });
+    const seat = await waitFor(() => lastPlayer(phone)?.seat ?? undefined, "widok z miejscem", 2000);
+    expect(seat).toBe("S");
+  });
+
   it("odrzuca odzywkę spoza kolejki i odzywkę nielegalną", async () => {
     await startServer(1000);
     const code = await createRoom();
