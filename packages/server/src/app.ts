@@ -4,6 +4,7 @@ import fastifyStatic from "@fastify/static";
 import { Server as SocketServer, type Socket } from "socket.io";
 import qrcode from "qrcode";
 import { PROTOCOL_VERSION, ENGINE_VERSION, SEATS, type Seat } from "@brydz/core";
+import { checkLesson, LESSONS } from "@brydz/tutor";
 import type { ClientMessage, ServerMessage } from "@brydz/protocol";
 import type { ScoringMode } from "@brydz/engine";
 import type { Store } from "./db.js";
@@ -53,6 +54,7 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
   rooms.restoreAll();
 
   app.get("/api/health", async () => ({ status: "ok", protocolVersion: PROTOCOL_VERSION, engineVersion: ENGINE_VERSION }));
+  app.get("/api/lessons", async () => LESSONS);
 
   app.post<{ Body: { scoring?: ScoringMode } }>("/api/rooms", async (req) => {
     const scoring = req.body?.scoring === "punktowy" ? "punktowy" : "robra";
@@ -120,8 +122,19 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
       broadcast(room);
       return;
     }
+    if (msg.type === "lesson_check") {
+      // Lekcje nie zależą od pokoju: odpowiedź ocenia trener, bez stanu stołu.
+      const result = checkLesson(String(msg.id), msg.answer);
+      if (!result) return send(socket, { type: "error", message: "to nie jest ćwiczenie" });
+      return send(socket, { type: "lesson_result", id: String(msg.id), result });
+    }
     const room = conn.roomCode ? rooms.get(conn.roomCode) : undefined;
     if (!room) return send(socket, { type: "error", message: "najpierw dołącz do pokoju" });
+    if (msg.type === "guided") {
+      const err = await room.setGuided(conn.token, Boolean(msg.on));
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
 
     if (msg.type === "sit") {
       if (conn.role !== "phone") return send(socket, { type: "error", message: "tylko telefon siada przy stole" });

@@ -28,7 +28,7 @@ Stan na etap 3. Status: ✅ zrealizowane i sprawdzone testem, 🟡 częściowo, 
 | TUT-05 | ✅ | `reveal` w `room.ts`, testy w `training.test.ts` |
 | TUT-06 | ✅ | `undo` i `retry` w `room.ts`; test cofnięcia w `training.test.ts` |
 | TUT-07 | 🟡 | Recenzja zagrań z pełną wiedzą i oceną z wiedzą gracza (`analysis.ts`, `review`); licytacja nieobjęta; próbki bez wag z licytacji (RULES §9) |
-| TUT-08 | ⬜ | Prowadzone rozdanie – etap 5 |
+| TUT-08 | 🟡 | Prowadzone rozdanie (`guideFor`, przełącznik na telefonie) i 5 ćwiczeń (`lessons.ts`); scenariusze i prowadzenie gry zagrywanej są podstawowe |
 | TUT-09 | ⬜ | Gemini – etap 6 |
 | TUT-10 | ⬜ | Lektor – etap 6 |
 | SCR-01 | ✅ | `scoring.ts` (`breakdown`), `TableApp.tsx` |

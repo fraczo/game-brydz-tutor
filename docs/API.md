@@ -60,3 +60,12 @@ Każda komenda przechodzi przez sekwencyjną kolejkę pokoju. Najpierw zapis w S
 | `alt` `{index}` | tablet, po zakończeniu rozdania | Odpowiedź `alt` (`AltView`): wartość każdej legalnej karty w pozycji sprzed ruchu `index`. Niczego nie zapisuje. |
 
 Recenzja i „Sprawdź inaczej” są w pełnej wiedzy, więc wysyłane są po zakończeniu rozdania. W trakcie gry nie ujawniają kart.
+
+## Prowadzone rozdanie i lekcje (etap 5)
+| Komunikat | Kto | Opis |
+|---|---|---|
+| `guided` `{on}` | telefon z miejscem | Włącza lub wyłącza prowadzone rozdanie dla tego miejsca (domyślnie włączone, nie jest zapisywane) |
+| `lesson_check` `{id, answer}` | każdy | Odpowiedź `lesson_result` (`correct`, `text`). Odpowiedź może być liczbą (punkty), odzywką albo kartą. Nie wymaga pokoju. |
+| `GET /api/lessons` | każdy | Lista lekcji (`LessonView`). Ćwiczenia nie zawierają poprawnych odpowiedzi: ocenia je trener. |
+
+`player` zawiera `guided` i `guide` (`title`, `text`) tylko dla telefonu, którego kolej dotyczy. Wskazówka korzysta wyłącznie z `KnowledgeContext` tego miejsca.

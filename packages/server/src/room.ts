@@ -70,6 +70,8 @@ export class Room {
   private queue: Promise<unknown> = Promise.resolve();
   private botPending = false;
   private reviewCache: { key: string; view: ReviewView } | null = null;
+  /** Prowadzone rozdanie włączone przez każde miejsce (domyślnie tak). Nie jest zapisywane. */
+  readonly guided: Record<Seat, boolean> = { N: true, E: true, S: true, W: true };
   private online = new Set<Seat>();
   private readonly botDelayMs: number;
   private readonly onChange: (room: Room) => void;
@@ -313,6 +315,17 @@ export class Room {
     const cards = await alternatives(sharedSolver(), snap.before, snap.cardId);
     if (!cards) return "brak pozycji do analizy";
     return { index, cards };
+  }
+
+  /** Włącza lub wyłącza prowadzone rozdanie dla miejsca tego telefonu. */
+  setGuided(token: string | null, on: boolean): Promise<string | null> {
+    return this.enqueue(() => {
+      const seat = this.seatOfToken(token);
+      if (!seat) return "nie masz miejsca przy stole";
+      this.guided[seat] = on;
+      this.afterChange();
+      return null;
+    });
   }
 
   /** „Dlaczego?”: wyjaśnienie ostatniej własnej decyzji w tym rozdaniu, z wiedzą z chwili tej decyzji. */

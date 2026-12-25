@@ -101,6 +101,12 @@ export interface TableView {
   tainted: boolean;
 }
 
+/** Wskazówka prowadzonego rozdania (tylko dla telefonu, którego dotyczy). */
+export interface GuideView {
+  title: string;
+  text: string;
+}
+
 /** Widok telefonu: stół + własne karty i legalne ruchy. */
 export interface PlayerView {
   table: TableView;
@@ -112,6 +118,30 @@ export interface PlayerView {
   legalCards: string[];
   /** Miejsce, którym steruje ten telefon w tej chwili (także dziadek przez rozgrywającego). */
   actingFor: Seat | null;
+  /** Czy miejsce ma włączone prowadzone rozdanie. */
+  guided: boolean;
+  /** Wskazówka prowadzonego rozdania dla tego telefonu (null, gdy wyłączone albo nie ma czego wyjaśniać). */
+  guide: GuideView | null;
+}
+
+/** Ćwiczenie lekcji (bez poprawnej odpowiedzi: ocenia ją serwer). */
+export type ExerciseView =
+  | { kind: "points"; prompt: string; hand: string[]; measure: "hcp" | "pc"; options: number[] }
+  | { kind: "call"; prompt: string; hand: string[]; seat: Seat; auction: { seat: Seat; bid: Bid }[]; options: Bid[] }
+  | { kind: "card"; prompt: string; hand: string[]; strain: "C" | "D" | "H" | "S" | "NT"; options: string[] };
+
+export interface LessonView {
+  id: string;
+  title: string;
+  text: string;
+  exercise?: ExerciseView;
+}
+
+export type LessonAnswer = number | string | Bid;
+
+export interface LessonResultView {
+  correct: boolean;
+  text: string;
 }
 
 export type ClientMessage =
@@ -127,7 +157,9 @@ export type ClientMessage =
   | { type: "retry" }
   | { type: "ask"; kind: AskKind; index?: number }
   | { type: "review" }
-  | { type: "alt"; index: number };
+  | { type: "alt"; index: number }
+  | { type: "guided"; on: boolean }
+  | { type: "lesson_check"; id: string; answer: LessonAnswer };
 
 export type ServerMessage =
   | { type: "joined"; roomCode: string; token: string | null; seat: Seat | null }
@@ -136,6 +168,7 @@ export type ServerMessage =
   | { type: "advice"; kind: AskKind; advice: AdviceView }
   | { type: "review"; review: ReviewView }
   | { type: "alt"; view: AltView }
+  | { type: "lesson_result"; id: string; result: LessonResultView }
   | { type: "error"; message: string };
 
 export const ROOM_CODE_LENGTH = 4;

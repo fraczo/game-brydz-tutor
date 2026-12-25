@@ -1,5 +1,6 @@
 import { cardId, SEATS, type Contract, type KnowledgeContext, type Seat } from "@brydz/core";
 import { bidLabel, legalBids, legalPlays, type DealState, type TrickPlay } from "@brydz/engine";
+import { guideFor } from "@brydz/tutor";
 import type { PlayerView, TableView, TrickCard } from "@brydz/protocol";
 import type { Room } from "./room.js";
 
@@ -90,5 +91,13 @@ export function playerView(room: Room, seat: Seat | null): PlayerView {
   const legalBidList = actingFor && s.phase === "bidding" ? legalBids(s.config.dealer, s.auction, actingFor) : [];
   const legalCards =
     actingFor && s.phase === "playing" ? legalPlays(s.hands[actingFor], s.trick).map(cardId) : [];
-  return { table: tableView(room), seat, hand, actingHand, actingFor, legalBids: legalBidList, legalCards };
+  const guided = seat ? room.guided[seat] : false;
+  const guide = seat && guided
+    ? guideFor(knowledgeOf(s, seat), {
+        phase: s.phase,
+        turn: actingFor !== null,
+        dummyPlay: actingFor !== null && actingFor !== seat,
+      })
+    : null;
+  return { table: tableView(room), seat, hand, actingHand, actingFor, legalBids: legalBidList, legalCards, guided, guide };
 }

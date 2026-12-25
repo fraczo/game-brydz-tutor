@@ -3,3 +3,5 @@ export * from "./hand.js";
 export * from "./system.js";
 export * from "./advise.js";
 export * from "./sampling.js";
+export * from "./guide.js";
+export * from "./lessons.js";

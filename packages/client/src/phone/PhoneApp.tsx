@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SEATS, type Bid, type Seat } from "@brydz/core";
-import type { AdviceView, AskKind, PlayerView } from "@brydz/protocol";
+import { bidLabel, SEATS, type Bid, type Seat } from "@brydz/core";
+import type { AdviceView, AskKind, LessonAnswer, LessonResultView, LessonView, PlayerView } from "@brydz/protocol";
 import { openLink, type Link } from "../lib/socket.js";
 import { cardText, SEAT_NAME } from "../lib/cards.js";
 
@@ -21,6 +21,7 @@ export function PhoneApp() {
   const [view, setView] = useState<PlayerView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [advice, setAdvice] = useState<{ kind: AskKind; advice: AdviceView } | null>(null);
+  const [lessonResult, setLessonResult] = useState<{ id: string; result: LessonResultView } | null>(null);
   const linkRef = useRef<Link | null>(null);
 
   useEffect(() => {
@@ -34,6 +35,7 @@ export function PhoneApp() {
         }
         if (m.type === "joined" && m.token) localStorage.setItem(tokenKey(joinedCode), m.token);
         if (m.type === "advice") setAdvice({ kind: m.kind, advice: m.advice });
+        if (m.type === "lesson_result") setLessonResult({ id: m.id, result: m.result });
         if (m.type === "error") setError(m.message);
       },
       () => link.send({ type: "join", roomCode: joinedCode, role: "phone", token }),
@@ -82,6 +84,12 @@ export function PhoneApp() {
       view={view}
       error={error}
       advice={advice}
+      lessonResult={lessonResult}
+      onLessonAnswer={(id, answer: LessonAnswer) => {
+        setLessonResult(null);
+        linkRef.current?.send({ type: "lesson_check", id, answer });
+      }}
+      onGuided={(on) => linkRef.current?.send({ type: "guided", on })}
       onCloseAdvice={() => setAdvice(null)}
       onAsk={(kind, index) => {
         setError(null);
@@ -146,6 +154,9 @@ function GameView({
   view,
   error,
   advice,
+  lessonResult,
+  onLessonAnswer,
+  onGuided,
   onCloseAdvice,
   onAsk,
   onReveal,
@@ -156,6 +167,9 @@ function GameView({
   view: PlayerView;
   error: string | null;
   advice: { kind: AskKind; advice: AdviceView } | null;
+  lessonResult: { id: string; result: LessonResultView } | null;
+  onLessonAnswer: (id: string, answer: LessonAnswer) => void;
+  onGuided: (on: boolean) => void;
   onCloseAdvice: () => void;
   onAsk: (kind: AskKind, index?: number) => void;
   onReveal: (on: boolean) => void;
@@ -169,6 +183,7 @@ function GameView({
   const legalCards = new Set(view.legalCards);
   const legalBids = new Set(view.legalBids.map(bidKey));
   const finished = t.phase === "finished" || t.phase === "passed_out";
+  const [lessonsOpen, setLessonsOpen] = useState(false);
   const turnText = view.actingFor
     ? mine
       ? "Twoja kolej"
@@ -180,6 +195,13 @@ function GameView({
   return (
     <div className="relative flex h-dvh flex-col gap-2 overflow-hidden p-3">
       {advice && <AdvicePanel advice={advice} onClose={onCloseAdvice} />}
+      {lessonsOpen && (
+        <LessonsPanel
+          result={lessonResult}
+          onAnswer={onLessonAnswer}
+          onClose={() => setLessonsOpen(false)}
+        />
+      )}
       <header className="flex items-center justify-between gap-2">
         <div>
           <div className="text-xs uppercase tracking-wider text-emerald-100/60">
@@ -200,6 +222,13 @@ function GameView({
       </header>
 
       {error && <div className="rounded-lg bg-red-900/70 px-3 py-1 text-sm">{error}</div>}
+
+      {view.guide && (
+        <div className="line-clamp-3 rounded-lg bg-sky-900/60 px-3 py-2 text-xs leading-snug">
+          <span className="font-semibold text-sky-200">{view.guide.title}. </span>
+          {view.guide.text}
+        </div>
+      )}
 
       <div className="flex gap-2">
         <button
@@ -223,6 +252,15 @@ function GameView({
             {t.revealed[view.seat!] ? "Ukryj rękę" : "Odsłoń rękę"}
           </button>
         )}
+      </div>
+
+      <div className="flex gap-2 text-xs">
+        <button onClick={() => setLessonsOpen(true)} className="flex-1 rounded-lg bg-white/10 px-2 py-1 font-semibold">
+          Nauka
+        </button>
+        <button onClick={() => onGuided(!view.guided)} className="flex-1 rounded-lg bg-white/10 px-2 py-1 font-semibold">
+          Prowadzenie: {view.guided ? "wł." : "wył."}
+        </button>
       </div>
 
       <AuctionStrip view={view} onAsk={onAsk} />
@@ -338,6 +376,143 @@ function AuctionStrip({ view, onAsk }: { view: PlayerView; onAsk: (kind: AskKind
           {a.seat}: {a.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Lekcje i ćwiczenia (lista z serwera, odpowiedź ocenia trener). Panel przewija się tylko wewnątrz. */
+function LessonsPanel({
+  result,
+  onAnswer,
+  onClose,
+}: {
+  result: { id: string; result: LessonResultView } | null;
+  onAnswer: (id: string, answer: LessonAnswer) => void;
+  onClose: () => void;
+}) {
+  const [lessons, setLessons] = useState<LessonView[] | null>(null);
+  const [current, setCurrent] = useState<LessonView | null>(null);
+
+  useEffect(() => {
+    fetch("/api/lessons")
+      .then((r) => r.json())
+      .then((data: LessonView[]) => setLessons(data))
+      .catch(() => setLessons([]));
+  }, []);
+
+  const shown = current && result?.id === current.id ? result.result : null;
+  return (
+    <div className="absolute inset-x-0 bottom-0 z-50 flex max-h-[80%] flex-col gap-2 overflow-y-auto rounded-t-2xl border-t border-amber-300/50 bg-emerald-950/95 p-4 shadow-2xl">
+      <div className="flex items-center justify-between gap-3">
+        <div className="font-semibold text-amber-200">{current ? current.title : "Nauka"}</div>
+        <button
+          onClick={current ? () => setCurrent(null) : onClose}
+          className="rounded bg-white/10 px-2 py-1 text-sm"
+        >
+          {current ? "Wstecz" : "Zamknij"}
+        </button>
+      </div>
+      {!current && (
+        <ul className="flex flex-col gap-1">
+          {lessons === null && <li className="text-sm text-emerald-100/70">Ładuję lekcje…</li>}
+          {lessons?.map((l) => (
+            <li key={l.id}>
+              <button onClick={() => setCurrent(l)} className="w-full rounded-lg bg-black/25 px-3 py-2 text-left text-sm">
+                {l.title}
+                {l.exercise && <span className="ml-2 text-xs text-amber-200">ćwiczenie</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {current && (
+        <>
+          <p className="text-sm leading-snug">{current.text}</p>
+          {current.exercise && (
+            <Exercise
+              key={current.id}
+              exercise={current.exercise}
+              onAnswer={(answer) => onAnswer(current.id, answer)}
+            />
+          )}
+          {shown && (
+            <div className={`rounded-lg px-3 py-2 text-sm ${shown.correct ? "bg-emerald-800/70" : "bg-amber-900/60"}`}>
+              {shown.text}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Exercise({
+  exercise,
+  onAnswer,
+}: {
+  exercise: NonNullable<LessonView["exercise"]>;
+  onAnswer: (answer: LessonAnswer) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-sm font-semibold">{exercise.prompt}</div>
+      {exercise.kind === "call" && (
+        <div className="text-xs text-emerald-100/80">
+          {exercise.auction.length === 0
+            ? "Nikt jeszcze nie licytował."
+            : `Licytacja: ${exercise.auction.map((a) => `${SEAT_NAME[a.seat]} ${bidLabel(a.bid)}`).join(", ")}`}
+        </div>
+      )}
+      <HandLine ids={exercise.hand} />
+      <div className="flex flex-wrap gap-2">
+        {exercise.kind === "points" &&
+          exercise.options.map((n) => (
+            <button key={n} onClick={() => onAnswer(n)} className="rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold">
+              {n}
+            </button>
+          ))}
+        {exercise.kind === "call" &&
+          exercise.options.map((bid) => (
+            <button
+              key={bidLabel(bid)}
+              onClick={() => onAnswer(bid)}
+              className="rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold"
+            >
+              {bidLabel(bid)}
+            </button>
+          ))}
+        {exercise.kind === "card" &&
+          exercise.options.map((id) => {
+            const c = cardText(id);
+            return (
+              <button
+                key={id}
+                onClick={() => onAnswer(id)}
+                className={`rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold ${c.red ? "text-red-300" : ""}`}
+              >
+                {c.rank}
+                {c.suit}
+              </button>
+            );
+          })}
+      </div>
+    </div>
+  );
+}
+
+/** Ręka tekstem, pogrupowana w kolory: „♠ A 7 4 · ♥ K 9 5 …”. */
+function HandLine({ ids }: { ids: string[] }) {
+  const bySuit = ["S", "H", "D", "C"].map((s) => ids.filter((id) => id[0] === s));
+  return (
+    <div className="font-mono text-sm">
+      {bySuit.map((cards, i) => {
+        const suit = cards[0] ? cardText(cards[0]) : null;
+        return (
+          <span key={i} className={`mr-3 ${suit?.red ? "text-red-300" : ""}`}>
+            {suit ? suit.suit : ""} {cards.map((id) => cardText(id).rank).join(" ")}
+          </span>
+        );
+      })}
     </div>
   );
 }
