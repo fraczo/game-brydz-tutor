@@ -1,0 +1,24 @@
+{
+  "name": "brydz-tutor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "tsx watch packages/server/src/main.ts",
+    "build": "node packages/server/build.mjs && node -e \"require('fs').cpSync('packages/client/public','packages/server/dist/public',{recursive:true})\"",
+    "start": "node packages/server/dist/server.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

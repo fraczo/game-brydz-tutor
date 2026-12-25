@@ -1,0 +1,14 @@
+# Trener brydża – uruchomienie w sieci LAN.
+services:
+  brydz-tutor:
+    build: .
+    image: brydz-tutor:latest
+    container_name: brydz-tutor
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    volumes:
+      - ./data:/data
+    environment:
+      PUBLIC_HOST: "${PUBLIC_HOST:-}"
+      LOG_LEVEL: "info"
