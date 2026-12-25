@@ -1,11 +1,14 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { cardId } from "@brydz/core";
+import { cardId, cardSymbol } from "@brydz/core";
 import { newDeal, replay } from "@brydz/engine";
 import { Room } from "../src/room.js";
 import { Solver } from "../src/solver.js";
 import { sampledHint } from "../src/analysis.js";
 import { knowledgeOf } from "../src/views.js";
 import { solverPositionOfDeal } from "./helpers.js";
+
+/** Surowy identyfikator karty w tekście dla gracza, np. „HA”. */
+const RAW_CARD = /\b[SHDC](?:[2-9TJQKA]|10)\b/;
 
 const solver = new Solver(20000);
 afterAll(() => solver.close());
@@ -53,6 +56,9 @@ describe("recenzja i „Sprawdź inaczej”", () => {
     const total = review.decisions.reduce((sum, d) => sum + d.loss, 0);
     expect(review.lossBySide.NS + review.lossBySide.EW).toBe(total);
     expect(review.note).toContain("Licytacji");
+    const verdicts = review.decisions.flatMap((d) => d.withKnowledge?.verdict ?? []);
+    expect(verdicts.length).toBeGreaterThan(0);
+    for (const v of verdicts) expect(v).not.toMatch(RAW_CARD);
     // Drugie wywołanie korzysta z pamięci podręcznej (ten sam wynik).
     expect(await room.review()).toEqual(review);
   }, 90000);
@@ -92,6 +98,7 @@ describe("podpowiedź z próbkami w połowie rozdania", () => {
     expect(note.bestShare).toBeLessThanOrEqual(1);
     expect(["wysoka", "średnia", "niska"]).toContain(note.confidence);
     expect(k.ownHand).toContain(note.bestCardId);
-    expect(note.text).toContain(note.bestCardId);
+    expect(note.text).toContain(cardSymbol(note.bestCardId));
+    expect(note.text).not.toMatch(RAW_CARD);
   }, 60000);
 });

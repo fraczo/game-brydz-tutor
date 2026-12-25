@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { cardId, SEATS, type Seat } from "@brydz/core";
+import { cardId, cardSymbol, SEATS, type Seat } from "@brydz/core";
 import {
   legalBids, legalPlays, newDeal, reduce, replay, type Command, type DealConfig, type DealState, type Event,
   type Rubber, type ScoringMode,
@@ -349,7 +349,7 @@ export class Room {
     const same = advice.cardId === cmd.cardId;
     const prefix = same
       ? "Zgadza się z podpowiedzią. "
-      : `Zalecałem ${advice.cardId ?? "inną kartę"}, a zagrałeś ${cmd.cardId}. `;
+      : `Zalecałem ${advice.cardId ? cardSymbol(advice.cardId) : "inną kartę"}, a zagrałeś ${cardSymbol(cmd.cardId)}. `;
     return { ...advice, title: "Dlaczego ta karta?", text: prefix + advice.text };
   }
 

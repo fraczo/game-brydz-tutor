@@ -1,4 +1,4 @@
-import { cardId, type KnowledgeContext, type Seat, type Side, sideOf, type Strain } from "@brydz/core";
+import { cardId, cardSymbol, type KnowledgeContext, type Seat, type Side, sideOf, type Strain } from "@brydz/core";
 import { moverOf, readPlay, sampleDeals, type Hands, type SolverNote } from "@brydz/tutor";
 import type { DealState } from "@brydz/engine";
 import type { AltView, ReviewDecisionView, ReviewView } from "@brydz/protocol";
@@ -77,11 +77,11 @@ function summarize(results: CardTricks[][], n: number): HintResult {
   const confidence: SolverNote["confidence"] =
     share >= 0.8 && gap >= 0.3 ? "wysoka" : share < 0.5 || gap < 0.15 ? "niska" : "średnia";
   let text = `Sprawdzam ${n} możliwych rozkładów kart (nie znasz ich, więc to przybliżenie). `
-    + `${top} nie traci lewy w ${pct(share)} z nich.`;
+    + `${cardSymbol(top)} nie traci lewy w ${pct(share)} z nich.`;
   if (runner) {
     text += gap < 0.15
-      ? ` ${runner} daje prawie tyle samo: zagrania są w tej chwili zbliżone.`
-      : ` ${runner} traci średnio o ${round1(gap)} lewy więcej.`;
+      ? ` ${cardSymbol(runner)} daje prawie tyle samo: zagrania są w tej chwili zbliżone.`
+      : ` ${cardSymbol(runner)} traci średnio o ${round1(gap)} lewy więcej.`;
   }
   const note: SolverNote = {
     samples: n,
@@ -155,7 +155,7 @@ export async function reviewPlays(solver: Solver, items: ReviewItem[]): Promise<
       bestCardId: hint.note.bestCardId,
       verdict: playedRegret < 0.5
         ? "Przy tym, co wiedział, ta karta była rozsądna."
-        : `Przy tym, co wiedział, ${hint.note.bestCardId} było wyraźnie lepsze.`,
+        : `Przy tym, co wiedział, wyraźnie lepsze było zagranie ${cardSymbol(hint.note.bestCardId)}.`,
     };
   }
   return {
