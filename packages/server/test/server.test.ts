@@ -91,7 +91,7 @@ describe("pokoje i boty", () => {
 
 describe("telefon i miejsce", () => {
   it("człowiek siada przy S, dostaje legalne odzywki, a po rozłączeniu odzyskuje miejsce", async () => {
-    await startServer(300);
+    await startServer(1000);
     const code = await createRoom();
     const table = open();
     table.send({ type: "join", roomCode: code, role: "table" });
@@ -132,7 +132,7 @@ describe("telefon i miejsce", () => {
   });
 
   it("odrzuca odzywkę spoza kolejki i odzywkę nielegalną", async () => {
-    await startServer(300);
+    await startServer(1000);
     const code = await createRoom();
     const phone = open();
     phone.send({ type: "join", roomCode: code, role: "phone" });
