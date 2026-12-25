@@ -26,10 +26,17 @@ export function CardText({ id }: { id: string }) {
 export function PlayingCard({ id }: { id: string }) {
   const c = cardText(id);
   return (
-    <Spoken name={cardName(id)} className={`block rounded-lg bg-card shadow-md ${suitClass(id[0]!)}`}>
-      <span className="flex h-16 w-12 flex-col items-center justify-center leading-tight lg:h-20 lg:w-14">
-        <span className="text-xl font-bold">{c.rank}</span>
-        <span className="text-2xl leading-none">{c.suit}</span>
+    <Spoken name={cardName(id)} className={`relative block overflow-hidden rounded-xl border border-white/70 bg-card shadow-[0_14px_28px_rgba(0,0,0,.42)] ring-1 ring-black/20 ${suitClass(id[0]!)}`}>
+      <span className="flex h-24 w-18 flex-col leading-none lg:h-28 lg:w-20">
+        <span className="absolute left-1.5 top-1 flex flex-col items-center text-sm font-bold leading-none">
+          <span>{c.rank}</span>
+          <span className="mt-0.5 text-xs">{c.suit}</span>
+        </span>
+        <span className="m-auto text-5xl leading-none drop-shadow-sm">{c.suit}</span>
+        <span className="absolute bottom-1 right-1.5 flex rotate-180 flex-col items-center text-sm font-bold leading-none">
+          <span>{c.rank}</span>
+          <span className="mt-0.5 text-xs">{c.suit}</span>
+        </span>
       </span>
     </Spoken>
   );

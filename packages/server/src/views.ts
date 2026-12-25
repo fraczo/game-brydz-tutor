@@ -34,6 +34,7 @@ export function tableView(room: Room): TableView {
   const last = s.completedTricks.at(-1);
   return {
     roomCode: room.code,
+    started: room.started,
     boardNo: s.config.boardNo,
     dealer: s.config.dealer,
     scoring: s.config.scoring,

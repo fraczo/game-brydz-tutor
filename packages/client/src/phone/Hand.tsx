@@ -20,7 +20,7 @@ export function Hand({
 }) {
   const face = "flex h-full w-full flex-col items-center justify-center rounded-md border-2 bg-card leading-none";
   return (
-    <section aria-label={label} className="flex flex-col gap-1 [grid-area:hand]">
+    <section aria-label={label} className="flex min-h-0 flex-col gap-1">
       <h2 className="text-xs text-muted">{label}</h2>
       {HAND_SUITS.map((suit) => (
         <div

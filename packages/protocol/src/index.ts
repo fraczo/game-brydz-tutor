@@ -74,6 +74,8 @@ export interface ResultView {
 /** Widok stołu: to, co widać na tablecie. Bez zakrytych kart. */
 export interface TableView {
   roomCode: string;
+  /** Lobby może być skonfigurowane przed pierwszym rozdaniem. */
+  started: boolean;
   boardNo: number;
   dealer: Seat;
   scoring: "robra" | "punktowy";
@@ -150,6 +152,8 @@ export type ClientMessage =
   | { type: "bid"; bid: Bid }
   | { type: "play"; cardId: string }
   | { type: "next_deal" }
+  | { type: "start" }
+  | { type: "reset" }
   | { type: "set_controller"; seat: Seat; controller: "human" | "bot" }
   | { type: "training"; on: boolean }
   | { type: "reveal"; scope: "self" | "all"; on: boolean }

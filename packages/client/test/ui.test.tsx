@@ -9,7 +9,7 @@ import { TableBoard } from "../src/tablet/TableBoard.js";
 const noop = () => undefined;
 
 const table: TableView = {
-  roomCode: "1234", boardNo: 1, dealer: "N", scoring: "robra", vulnerable: { NS: false, EW: false }, phase: "playing",
+  roomCode: "1234", started: true, boardNo: 1, dealer: "N", scoring: "robra", vulnerable: { NS: false, EW: false }, phase: "playing",
   seats: (["N", "E", "S", "W"] as const).map((seat) => ({ seat, controller: seat === "S" ? "human" : "bot", name: null, online: true })),
   auction: [{ seat: "N", label: "pas" }], contract: "3BA", declarer: "S", dummy: "N", dummyRevealed: true, dummyHand: ["SA", "HT"],
   turn: "N", trick: [], lastTrick: null, tricksWon: { NS: 0, EW: 0 }, rubber: null, result: null, training: false, revealed: {}, tainted: false,

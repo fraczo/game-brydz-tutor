@@ -5,6 +5,7 @@ import { Button, Notice, OfflineNotice, Screen } from "../ui/ui.js";
 import { GameView, type Asking, type LessonFeedback, type ShownAdvice } from "./GameView.js";
 import { CodeForm, SeatPicker } from "./JoinScreens.js";
 import type { PlayerView } from "@brydz/protocol";
+import { SEAT_NAME } from "../lib/cards.js";
 
 const tokenKey = (code: string) => `brydz:token:${code}`;
 
@@ -94,6 +95,22 @@ export function PhoneApp() {
 
   if (!view.seat) {
     return <SeatPicker view={view} error={error} online={online} onSit={(seat, name) => send({ type: "sit", seat, name })} />;
+  }
+
+  if (!view.table.started) {
+    return (
+      <Screen>
+        <h1 className="text-2xl font-bold text-accent-text">Jesteś przy stole {code}</h1>
+        <div className="rounded-2xl border border-line bg-surface p-5 text-center">
+          <p className="text-sm text-muted">Twoje miejsce</p>
+          <p className="mt-1 text-3xl font-bold">{SEAT_NAME[view.seat]}</p>
+          <p className="mt-2">{view.seat && "Miejsce zarejestrowane"}</p>
+        </div>
+        <Notice tone="note">Rozgrywka jeszcze się nie rozpoczęła. Poczekaj, aż gospodarze potwierdzą obsadę i start stołu.</Notice>
+        {!online && <OfflineNotice />}
+        {error && <Notice tone="danger">{error}</Notice>}
+      </Screen>
+    );
   }
 
   return (

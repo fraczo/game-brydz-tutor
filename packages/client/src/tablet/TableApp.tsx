@@ -5,6 +5,28 @@ import { Button, Notice, OfflineNotice, Screen } from "../ui/ui.js";
 import { ReviewDialog } from "./ReviewDialog.js";
 import { TableBoard, type JoinInfo } from "./TableBoard.js";
 
+async function browserLanIp(): Promise<string | null> {
+  if (!("RTCPeerConnection" in window)) return null;
+  return await new Promise((resolve) => {
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    pc.createDataChannel("lan");
+    let resolved = false;
+    const finish = (ip: string | null) => {
+      if (resolved) return;
+      resolved = true;
+      pc.close();
+      resolve(ip);
+    };
+    pc.onicecandidate = (event) => {
+      const candidate = event.candidate?.candidate ?? "";
+      const match = candidate.match(/(?:^|\s)(\d{1,3}(?:\.\d{1,3}){3})\s/);
+      if (match && !match[1]!.startsWith("127.") && !match[1]!.startsWith("0.")) finish(match[1]!);
+    };
+    pc.createOffer().then((offer) => pc.setLocalDescription(offer)).catch(() => finish(null));
+    setTimeout(() => finish(null), 1500);
+  });
+}
+
 /** Tablet na stole: to, co zwykle widać przy stole. Zakryte karty nie są wysyłane. */
 export function TableApp() {
   const [view, setView] = useState<TableView | null>(null);
@@ -19,6 +41,8 @@ export function TableApp() {
 
   useEffect(() => {
     let cancelled = false;
+    const previousTheme = document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = "dark";
 
     (async () => {
       const params = new URLSearchParams(location.search);
@@ -29,10 +53,11 @@ export function TableApp() {
       }
       if (cancelled) return;
       history.replaceState(null, "", `?r=${code}`);
-      const { base } = await getJson<{ base: string }>("/api/connect");
+      const lanIp = await browserLanIp();
+      const { base } = await getJson<{ base: string }>(`/api/connect${lanIp ? `?ip=${encodeURIComponent(lanIp)}` : ""}`);
       if (cancelled) return;
       const url = `${base}/graj/?r=${code}`;
-      setJoinInfo({ address: `${base}/graj/`, qrSrc: `/api/qr?text=${encodeURIComponent(url)}` });
+      setJoinInfo({ address: url, qrSrc: `/api/qr?text=${encodeURIComponent(url)}` });
       const roomCode = code;
       const link = openLink({
         onMessage: (m) => {
@@ -66,6 +91,8 @@ export function TableApp() {
 
     return () => {
       cancelled = true;
+      if (previousTheme) document.documentElement.dataset.theme = previousTheme;
+      else delete document.documentElement.dataset.theme;
       linkRef.current?.close();
     };
   }, []);

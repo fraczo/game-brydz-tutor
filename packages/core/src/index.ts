@@ -1,5 +1,5 @@
 /** Wersja protokołu komend i zdarzeń. Zmiana niezgodna wstecz podbija ją. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 3;
 
 /** Wersja silnika reguł. Zmiana reguł lub formatu stanu podbija ją. */
 export const ENGINE_VERSION = 2;

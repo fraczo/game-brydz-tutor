@@ -30,6 +30,7 @@ export class Rooms {
         seed: randomBytes(8).toString("hex"),
         seats: emptySeats(),
         startRubber: null,
+        started: false,
         botDelayMs: this.opts.botDelayMs,
         onChange: this.opts.onChange,
       },
@@ -37,7 +38,7 @@ export class Rooms {
     );
     this.rooms.set(code, room);
     room.save();
-    room.kick();
+    // Pokój pozostaje w lobby; boty ruszają dopiero po komendzie start.
     return room;
   }
 
@@ -55,6 +56,7 @@ export class Rooms {
           startRubber: row.startRubber,
           training: row.training,
           tainted: row.tainted,
+          started: row.started,
           botDelayMs: this.opts.botDelayMs,
           onChange: this.opts.onChange,
         },
@@ -63,7 +65,7 @@ export class Rooms {
         commands,
       );
       this.rooms.set(row.code, room);
-      room.kick();
+      if (room.started) room.kick();
     }
     return rows.length;
   }

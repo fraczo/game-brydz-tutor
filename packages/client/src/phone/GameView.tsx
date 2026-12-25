@@ -39,7 +39,6 @@ export function GameView(props: GameViewProps) {
   const seat = view.seat!;
   const acting = view.actingFor;
   const forDummy = acting !== null && acting !== seat;
-  const hand = forDummy ? view.actingHand : view.hand;
   const actionClass = "flex-auto !px-1.5 text-[0.8125rem]";
 
   const turnText = acting
@@ -133,15 +132,26 @@ export function GameView(props: GameViewProps) {
         )}
       </section>
 
-      {hand.length > 0 && (
-        <Hand
-          cards={hand}
-          label={forDummy ? `Ręka dziadka (${acting})` : "Twoje karty"}
-          playable={t.phase === "playing" && acting && online ? view.legalCards : null}
-          compact={t.phase === "bidding"}
-          onPlay={props.onPlay}
-        />
-      )}
+      <div className="flex min-h-0 flex-col gap-2 [grid-area:hand]">
+        {view.hand.length > 0 && (
+          <Hand
+            cards={view.hand}
+            label="Twoje karty"
+            playable={t.phase === "playing" && !forDummy && acting && online ? view.legalCards : null}
+            compact={t.phase === "bidding"}
+            onPlay={props.onPlay}
+          />
+        )}
+        {forDummy && view.actingHand.length > 0 && (
+          <Hand
+            cards={view.actingHand}
+            label={`Ręka dziadka (${acting})`}
+            playable={t.phase === "playing" && online ? view.legalCards : null}
+            compact={t.phase === "bidding"}
+            onPlay={props.onPlay}
+          />
+        )}
+      </div>
 
       {panel === "guide" && view.guide && (
         <Dialog title={view.guide.title} onClose={() => setPanel(null)}>

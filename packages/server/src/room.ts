@@ -34,6 +34,8 @@ export interface RoomOptions {
   startRubber?: Rubber | null;
   training?: boolean;
   tainted?: boolean;
+  /** Czy stół został uruchomiony i może wykonywać ruchy. */
+  started?: boolean;
   /** Opóźnienie ruchu bota (ms). Testy ustawiają 0. */
   botDelayMs?: number;
   /** Wywoływane po każdej zmianie stanu (rozgłoszenie). */
@@ -64,11 +66,13 @@ export class Room {
   training: boolean;
   /** Rozdanie cofane lub powtarzane w treningu. */
   tainted: boolean;
+  started: boolean;
   /** Miejsca, których ręce są odsłonięte (tylko w treningu). */
   readonly revealed = new Set<Seat>();
   private seq = 0;
   private queue: Promise<unknown> = Promise.resolve();
   private botPending = false;
+  private readonly disconnectedHumans = {} as Partial<Record<Seat, SeatState>>;
   private reviewCache: { key: string; view: ReviewView } | null = null;
   /** Prowadzone rozdanie włączone przez każde miejsce (domyślnie tak). Nie jest zapisywane. */
   readonly guided: Record<Seat, boolean> = { N: true, E: true, S: true, W: true };
@@ -86,6 +90,7 @@ export class Room {
     this.startRubber = opts.startRubber ?? null;
     this.training = opts.training ?? false;
     this.tainted = opts.tainted ?? false;
+    this.started = opts.started ?? false;
     this.state = state ?? newDeal({ seed: this.seed, boardNo: 1, scoring: this.scoring }, this.startRubber);
   }
 
@@ -94,8 +99,24 @@ export class Room {
   }
 
   setOnline(seat: Seat, on: boolean): void {
-    if (on) this.online.add(seat);
-    else this.online.delete(seat);
+    if (on) {
+      this.online.add(seat);
+      const backup = this.disconnectedHumans[seat];
+      if (backup) {
+        this.seats[seat] = backup;
+        delete this.disconnectedHumans[seat];
+        this.persistRoom();
+        this.afterChange();
+      }
+    } else {
+      this.online.delete(seat);
+      if (this.started && this.seats[seat].controller === "human") {
+        this.disconnectedHumans[seat] = { ...this.seats[seat] };
+        this.seats[seat] = { controller: "bot", name: null, token: null };
+        this.persistRoom();
+        this.afterChange();
+      }
+    }
   }
 
   isOnline(seat: Seat): boolean {
@@ -105,7 +126,7 @@ export class Room {
   /** Miejsce, które obsadza dany token (albo null). */
   seatOfToken(token: string | null): Seat | null {
     if (!token) return null;
-    return SEATS.find((s) => this.seats[s].token === token) ?? null;
+    return SEATS.find((s) => this.seats[s].token === token || this.disconnectedHumans[s]?.token === token) ?? null;
   }
 
   /** Kto steruje ruchem w danej chwili: dziadkiem steruje rozgrywający. */
@@ -167,6 +188,7 @@ export class Room {
         this.seats[seat] = { controller: "human", name: update.name ?? current.name, token: token ?? newToken() };
       } else {
         if (current.token && current.token !== token) return "miejsce zajęte przez człowieka";
+        delete this.disconnectedHumans[seat];
         this.seats[seat] = { controller: "bot", name: null, token: null };
       }
       this.persistRoom();
@@ -178,6 +200,7 @@ export class Room {
   /** Tryb treningowy: włączenie i wyłączenie (wyłączenie zdejmuje odsłonięcia). */
   setTraining(on: boolean): Promise<string | null> {
     return this.enqueue(() => {
+      if (this.started) return "tryb można ustawić przed rozpoczęciem gry";
       this.training = on;
       if (!on) this.revealed.clear();
       this.persistRoom();
@@ -358,6 +381,39 @@ export class Room {
     this.scheduleBot();
   }
 
+  /** Uruchamia rozdanie po obsadzeniu lobby. Co najmniej jedno miejsce musi być ludzkie. */
+  start(): Promise<string | null> {
+    return this.enqueue(() => {
+      if (this.started) return "gra już trwa";
+      if (!SEATS.some((seat) => this.seats[seat].controller === "human")) return "obsadź co najmniej jedno miejsce człowiekiem";
+      this.started = true;
+      this.persistRoom();
+      this.afterChange();
+      return null;
+    });
+  }
+
+  /** Zamyka bieżącą rozgrywkę i przywraca stół do pustego lobby. */
+  reset(): Promise<string | null> {
+    return this.enqueue(() => {
+      this.store?.clearRoomHistory(this.code);
+      this.seats = emptySeats();
+      SEATS.forEach((seat) => delete this.disconnectedHumans[seat]);
+      this.online.clear();
+      this.started = false;
+      this.training = false;
+      this.tainted = false;
+      this.startRubber = null;
+      this.seq = 0;
+      this.revealed.clear();
+      this.reviewCache = null;
+      this.state = newDeal({ seed: this.seed, boardNo: 1, scoring: this.scoring }, null);
+      this.persistRoom();
+      this.afterChange();
+      return null;
+    });
+  }
+
   /** Czeka, aż kolejka będzie pusta (testy). */
   idle(): Promise<void> {
     return this.queue.then(() => undefined);
@@ -390,6 +446,7 @@ export class Room {
 
   /** Jeśli kolej należy do bota, planuje jego ruch przez kolejkę. */
   private scheduleBot(): void {
+    if (!this.started) return;
     if (this.botPending || this.controllerOfTurn() !== "bot") return;
     this.botPending = true;
     setTimeout(() => {
@@ -426,6 +483,7 @@ export class Room {
       startRubber: this.startRubber,
       training: this.training,
       tainted: this.tainted,
+      started: this.started,
     });
   }
 

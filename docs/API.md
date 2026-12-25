@@ -23,6 +23,8 @@ Strony: `/stol/?r=KOD` (tablet), `/graj/?r=KOD` (telefon).
 | `bid` | `bid` | telefon na swojej kolejce | Odzywka |
 | `play` | `cardId` | telefon na swojej kolejce (także za dziadka) | Zagranie karty |
 | `next_deal` | – | każdy | Nowe rozdanie po zakończonym |
+| `start` | – | każdy | Uruchamia rozgrywkę z lobby; co najmniej jedno miejsce musi być ludzkie |
+| `reset` | – | każdy | Resetuje rozdanie i obsadę, przywracając stół do pustego lobby |
 | `set_controller` | `seat`, `controller` (`human`｜`bot`) | telefon | Oddanie miejsca botowi |
 
 ### Serwer → klient (`ServerMessage`)
@@ -44,7 +46,7 @@ Każda komenda przechodzi przez sekwencyjną kolejkę pokoju. Najpierw zapis w S
 ## Tryb treningowy i podpowiedzi (etap 3)
 | Komunikat | Kto | Opis |
 |---|---|---|
-| `training` `{on}` | każdy | Włącza lub wyłącza tryb treningowy (wyłączenie zdejmuje odsłonięcia) |
+| `training` `{on}` | każdy | W lobby włącza lub wyłącza tryb treningowy; po starcie jest zablokowane |
 | `reveal` `{scope: self｜all, on}` | telefon / każdy | Odsłonięcie ręki (tylko w treningu) |
 | `undo` | każdy | Cofa ostatnią decyzję, rozdanie oznaczane „z cofnięciem” (tylko w treningu) |
 | `retry` | każdy | Powtórka: te same karty od początku licytacji (tylko w treningu) |

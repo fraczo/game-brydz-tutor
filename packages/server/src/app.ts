@@ -90,9 +90,33 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
     return reply.type("image/svg+xml").send(svg);
   });
 
-  app.get("/api/connect", async () => {
-    const ip = opts.publicHost || lanIp() || "localhost";
-    return { ip, port: opts.port, base: `http://${ip}:${opts.port}` };
+  app.get<{ Querystring: { ip?: string } }>("/api/connect", async (req) => {
+    const publicHost = opts.publicHost?.trim();
+    const requestedIp = req.query.ip?.trim();
+    const hostHeader = req.headers.host?.trim();
+    const privateIp = requestedIp && /^(10\.\d{1,3}\.)/.test(requestedIp);
+    const privateIp192 = requestedIp && /^192\.168\.\d{1,3}\.\d{1,3}$/.test(requestedIp);
+    const privateIp172 = requestedIp && /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(requestedIp);
+    let ip = publicHost || (privateIp || privateIp192 || privateIp172 ? requestedIp : lanIp()) || "localhost";
+    let port = opts.port;
+
+    // Host header is the address used from the browser (usually LAN IP).
+    // It is safer than container interfaces, which often expose only 172.x Docker IP.
+    if (!publicHost && !requestedIp && hostHeader) {
+      const match = hostHeader.match(/^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/);
+      if (match) {
+        ip = match[1]!;
+        if (match[2]) port = Number(match[2]);
+      }
+    }
+    if (publicHost?.includes(":")) {
+      const match = publicHost.match(/^([^:]+|\[[^\]]+\]):(\d+)$/);
+      if (match) {
+        ip = match[1]!;
+        port = Number(match[2]);
+      }
+    }
+    return { ip, port, base: `http://${ip}:${port}` };
   });
 
   if (opts.staticDir) {
@@ -184,6 +208,16 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
     }
     if (msg.type === "training") {
       const err = await room.setTraining(msg.on);
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
+    if (msg.type === "start") {
+      const err = await room.start();
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
+    if (msg.type === "reset") {
+      const err = await room.reset();
       if (err) send(socket, { type: "error", message: err });
       return;
     }
