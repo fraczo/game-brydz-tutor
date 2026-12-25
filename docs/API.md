@@ -51,3 +51,12 @@ Każda komenda przechodzi przez sekwencyjną kolejkę pokoju. Najpierw zapis w S
 | `ask` `{kind: hint｜why｜meaning, index?}` | telefon z miejscem | Odpowiedź `advice` tylko do pytającego |
 
 `advice` zawiera `title`, `text`, `confidence` (wysoka / średnia / niska) i `ruleId`. Trener dostaje wyłącznie `KnowledgeContext` tego miejsca (ADR-0001).
+
+### Analiza solverem (etap 4, ADR-0002)
+| Komunikat | Kto wysyła / odbiera | Opis |
+|---|---|---|
+| `ask` `hint` w rozgrywce | telefon | `advice` zawiera pole `solver` (`SolverNoteView`: próbki, najlepsza karta, odsetek próbek bez straty, alternatywy, `confidence`, `text`). Pole jest opcjonalne i brakuje go, gdy solver nie zdążył. |
+| `review` | tablet lub telefon, po zakończeniu rozdania | Odpowiedź `review` (`ReviewView`): każde zagranie z `loss` względem najlepszej karty przy pełnej wiedzy, sumy `lossBySide`, opcjonalnie `withKnowledge`. Błąd, jeśli rozdanie trwa. |
+| `alt` `{index}` | tablet, po zakończeniu rozdania | Odpowiedź `alt` (`AltView`): wartość każdej legalnej karty w pozycji sprzed ruchu `index`. Niczego nie zapisuje. |
+
+Recenzja i „Sprawdź inaczej” są w pełnej wiedzy, więc wysyłane są po zakończeniu rozdania. W trakcie gry nie ujawniają kart.

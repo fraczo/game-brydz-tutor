@@ -6,9 +6,16 @@ import {
 } from "@brydz/engine";
 import { decideBid, decidePlay } from "@brydz/bots";
 import { adviseCard, explainCall, meaningOf, recommendCall, type Advice } from "@brydz/tutor";
-import type { AskKind, ClientMessage } from "@brydz/protocol";
+import type { AltView, AskKind, ClientMessage, ReviewView } from "@brydz/protocol";
+import type { KnowledgeContext } from "@brydz/core";
 import type { Store } from "./db.js";
 import { actingSeat, knowledgeOf } from "./views.js";
+import { alternatives, reviewPlays, sampledHint, type ReviewItem } from "./analysis.js";
+import { sharedSolver } from "./solver.js";
+
+/** Analiza z próbkami w podpowiedzi: liczba rozkładów i łączny limit czasu (ms). */
+const HINT_SAMPLES = 20;
+const HINT_BUDGET_MS = 8000;
 
 export interface SeatState {
   controller: "human" | "bot";
@@ -62,6 +69,7 @@ export class Room {
   private seq = 0;
   private queue: Promise<unknown> = Promise.resolve();
   private botPending = false;
+  private reviewCache: { key: string; view: ReviewView } | null = null;
   private online = new Set<Seat>();
   private readonly botDelayMs: number;
   private readonly onChange: (room: Room) => void;
@@ -231,8 +239,8 @@ export class Room {
    * Porada dla pytającego miejsca. Zwraca odpowiedź albo komunikat błędu.
    * Trener dostaje tylko KnowledgeContext tego miejsca (ADR-0001).
    */
-  ask(token: string | null, kind: AskKind, index?: number): Promise<Advice | string> {
-    return this.enqueue((): Advice | string => {
+  async ask(token: string | null, kind: AskKind, index?: number): Promise<Advice | string> {
+    const res = await this.enqueue((): Advice | string | { advice: Advice; asker: KnowledgeContext } => {
       const seat = this.seatOfToken(token);
       if (!seat) return "nie masz miejsca przy stole";
       const s = this.state;
@@ -243,7 +251,8 @@ export class Room {
         if (s.phase === "bidding") return recommendCall(k, legalBids(s.config.dealer, s.auction, acting));
         if (s.phase === "playing") {
           const legal = legalPlays(s.hands[acting], s.trick).map(cardId);
-          return adviseCard(k, acting, k.ownHand, legal);
+          // Próbki rozkładów liczy się z wiedzy pytającego (przy grze za dziadka: rozgrywającego).
+          return { advice: adviseCard(k, acting, k.ownHand, legal), asker: knowledgeOf(s, seat) };
         }
         return "rozdanie nie trwa";
       }
@@ -253,6 +262,57 @@ export class Room {
       }
       return this.explainLast(seat);
     });
+    if (typeof res === "string" || !("asker" in res)) return res;
+    // Analiza solverem poza kolejką: nie blokuje innych komend pokoju.
+    const hint = await sampledHint(sharedSolver(), res.asker, { samples: HINT_SAMPLES, budgetMs: HINT_BUDGET_MS })
+      .catch(() => null);
+    if (!hint) return res.advice;
+    return { ...res.advice, text: `${res.advice.text} ${hint.note.text}`, solver: hint.note };
+  }
+
+  /** Zagrane karty z pozycją przed każdą z nich i wiedzą gracza, który decydował. */
+  private playItems(): ReviewItem[] {
+    const items: ReviewItem[] = [];
+    let st = newDeal(this.config, this.startRubber);
+    this.state.log.forEach((cmd, index) => {
+      if (cmd.type === "play") {
+        const knower = st.dummy && st.turn === st.dummy && st.contract ? st.contract.declarer : st.turn!;
+        items.push({ index, seat: cmd.seat, cardId: cmd.cardId, before: st, knowledge: knowledgeOf(st, knower) });
+      }
+      st = reduce(st, cmd).state;
+    });
+    return items;
+  }
+
+  /** Recenzja zakończonego rozdania (po zakończeniu gry). Wynik jest zapamiętany dla tego dziennika. */
+  async review(): Promise<ReviewView | string> {
+    const snap = await this.enqueue((): string | { view: ReviewView } | { key: string; items: ReviewItem[] } => {
+      const s = this.state;
+      if (s.phase !== "finished" && s.phase !== "passed_out") return "recenzja jest dostępna po zakończeniu rozdania";
+      const key = JSON.stringify(s.log);
+      const cached = this.reviewCache;
+      if (cached && cached.key === key) return { view: cached.view };
+      return { key, items: this.playItems() };
+    });
+    if (typeof snap === "string") return snap;
+    if ("view" in snap) return snap.view;
+    const view = await reviewPlays(sharedSolver(), snap.items);
+    this.reviewCache = { key: snap.key, view };
+    return view;
+  }
+
+  /** „Sprawdź inaczej”: wartość kart w pozycji sprzed ruchu `index`. Nic nie zapisuje. */
+  async alt(index: number): Promise<AltView | string> {
+    const snap = await this.enqueue(() => {
+      const s = this.state;
+      if (s.phase !== "finished" && s.phase !== "passed_out") return "analiza dostępna po zakończeniu rozdania";
+      const item = this.playItems().find((i) => i.index === index);
+      return item ?? "nie ma takiej karty w tym rozdaniu";
+    });
+    if (typeof snap === "string") return snap;
+    const cards = await alternatives(sharedSolver(), snap.before, snap.cardId);
+    if (!cards) return "brak pozycji do analizy";
+    return { index, cards };
   }
 
   /** „Dlaczego?”: wyjaśnienie ostatniej własnej decyzji w tym rozdaniu, z wiedzą z chwili tej decyzji. */

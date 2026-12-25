@@ -16,6 +16,7 @@ ENV NODE_ENV=production \
     STATIC_DIR=/app/public
 WORKDIR /app
 COPY --from=build /app/packages/server/dist/server.mjs ./server.mjs
+COPY --from=build /app/packages/server/dist/solver-worker.mjs ./solver-worker.mjs
 COPY --from=build /app/packages/client/dist ./public
 RUN mkdir -p /data && chown node:node /data
 USER node

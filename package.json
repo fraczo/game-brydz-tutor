@@ -29,5 +29,10 @@
     "typescript": "^5.8.0",
     "vite": "^7",
     "vitest": "^3.2.0"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "bridge-dds@1.4.0": "patches/bridge-dds@1.4.0.patch"
+    }
   }
 }

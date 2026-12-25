@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  bridge-dds@1.4.0:
+    hash: tygoqjhvmol4lszbqc6kcchyye
+    path: patches/bridge-dds@1.4.0.patch
+
 importers:
 
   .:
@@ -106,6 +111,9 @@ importers:
       '@fastify/static':
         specifier: ^8.0.0
         version: 8.3.0
+      bridge-dds:
+        specifier: 1.4.0
+        version: 1.4.0(patch_hash=tygoqjhvmol4lszbqc6kcchyye)
       fastify:
         specifier: ^5.3.0
         version: 5.12.10
@@ -942,6 +950,9 @@ packages:
   brace-expansion@5.1.6:
     resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
+
+  bridge-dds@1.4.0:
+    resolution: {integrity: sha512-bYcyrZmKALx5dsF+RUWYgyr5mqzK9wstbJ7dn31/8ex2sn97f0NUnzAyZmi6OmX0J12XyXHEjEBU56ALX2wnMQ==}
 
   browserslist@4.30.0:
     resolution: {integrity: sha512-t4ozzUM4hG9tl8A7aKwCVFmXBSbKDkYeduivsnuYQ50ZremInN4uYkxAq4AnwqLxOp03cC4cMf3Dl2VkCxOUEQ==}
@@ -2370,6 +2381,8 @@ snapshots:
   brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
+
+  bridge-dds@1.4.0(patch_hash=tygoqjhvmol4lszbqc6kcchyye): {}
 
   browserslist@4.30.0:
     dependencies:

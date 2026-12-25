@@ -4,6 +4,17 @@ import { RULES, type CallContext, type Rule } from "./system.js";
 
 export type Confidence = "wysoka" | "średnia" | "niska";
 
+/** Wynik analizy z próbkami rozkładów (solver). Przybliżenie, bo rozkład kart nie jest znany. */
+export interface SolverNote {
+  samples: number;
+  bestCardId: string;
+  /** Odsetek próbek, w których najlepsza karta nie traci lewy. */
+  bestShare: number;
+  alternatives: { cardId: string; meanRegret: number }[];
+  confidence: Confidence;
+  text: string;
+}
+
 /** Odpowiedź trenera dla gracza. Zawsze krótka, po polsku, z uzasadnieniem. */
 export interface Advice {
   title: string;
@@ -15,6 +26,8 @@ export interface Advice {
   bid?: Bid;
   /** Zalecana karta (identyfikator). */
   cardId?: string;
+  /** Analiza z próbkami rozkładów, jeśli została wykonana. */
+  solver?: SolverNote;
 }
 
 const sameCall = (a: Bid, b: Bid) =>

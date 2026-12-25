@@ -82,3 +82,12 @@ Odpowiedzi (wybrane): Stayman 2♣ (8+ PC, 4 karty w starszym kolorze), 3BA (10�
 Zakres poza v0 (trener mówi „brak opisu”): bloki, interwencje przeciwników, rebidy otwierającego, transfery, Blackwood, konwencje obronne.
 
 Zasada: znaczenie cudzej odzywki zależy od kontekstu i odzywki, nigdy od ręki mówiącego.
+
+## 9. Analiza solverem (etap 4): założenia
+Analiza kart (podpowiedź w rozgrywce, recenzja, „Sprawdź inaczej”) używa solvera double dummy (`bridge-dds`, DDS w WebAssembly). Solver nie jest częścią reguł gry: zawsze zakłada, że zagrania są legalne (ustala je silnik) i zwraca liczbę lew dla strony, która zagra w danej pozycji.
+
+- **Podpowiedź z próbkami (v1):** losowanie rozkładów kart zgodnych z wiedzą gracza: własna ręka, ręka dziadka po odkryciu, zagrane karty, pustki wynikające z niedołożenia do koloru. Wagi z licytacji nie są używane w tej wersji, więc rozkłady są rozmieszczone równomiernie. Stąd każda ocena jest przybliżeniem i tak jest opisana w trenerze.
+- **Pewność:** odsetek próbek, w których karta nie traci lewy, oraz różnica średniej straty do drugiej karty. Gdy różnica jest mała, trener mówi, że zagrania są zbliżone.
+- **Recenzja:** każde zagranie porównywane z najlepszą kartą przy pełnej wiedzy. Najgroźniejsze decyzje (do sześciu) oceniane także z wiedzą gracza. Strata przy pełnej wiedzy nie jest automatycznie błędem gracza.
+- **Zakres recenzji:** tylko zagrania. Licytacji nie oceniamy w tej wersji.
+- **Limity:** podpowiedź korzysta z do 20 próbek i łącznie 8 s; recenzja z ośmiu próbek na decyzję. Przekroczenie czasu nie blokuje gry (wynik częściowy albo brak analizy).

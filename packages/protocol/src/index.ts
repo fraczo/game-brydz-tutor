@@ -18,12 +18,45 @@ export interface TrickCard {
   cardId: string;
 }
 
+/** Analiza z próbkami rozkładów (solver). Przybliżenie: rozkład kart nie jest znany. */
+export interface SolverNoteView {
+  samples: number;
+  bestCardId: string;
+  bestShare: number;
+  alternatives: { cardId: string; meanRegret: number }[];
+  confidence: "wysoka" | "średnia" | "niska";
+  text: string;
+}
+
 /** Porada trenera wysyłana tylko do pytającego telefonu. */
 export interface AdviceView {
   title: string;
   text: string;
   confidence: "wysoka" | "średnia" | "niska";
   ruleId: string | null;
+  solver?: SolverNoteView;
+}
+
+/** Recenzja zagrania po zakończeniu rozdania (z pełną wiedzą; przy dużej stracie także z wiedzą gracza). */
+export interface ReviewDecisionView {
+  index: number;
+  seat: Seat;
+  cardId: string;
+  bestCardId: string;
+  loss: number;
+  withKnowledge: null | { verdict: string; bestCardId: string };
+}
+
+export interface ReviewView {
+  decisions: ReviewDecisionView[];
+  lossBySide: Record<Side, number>;
+  note: string;
+}
+
+/** „Sprawdź inaczej”: wartość legalnych kart w tej pozycji. Nie zmienia zapisu rozdania. */
+export interface AltView {
+  index: number;
+  cards: { cardId: string; tricks: number; played: boolean; best: boolean }[];
 }
 
 export type AskKind = "hint" | "why" | "meaning";
@@ -92,13 +125,17 @@ export type ClientMessage =
   | { type: "reveal"; scope: "self" | "all"; on: boolean }
   | { type: "undo" }
   | { type: "retry" }
-  | { type: "ask"; kind: AskKind; index?: number };
+  | { type: "ask"; kind: AskKind; index?: number }
+  | { type: "review" }
+  | { type: "alt"; index: number };
 
 export type ServerMessage =
   | { type: "joined"; roomCode: string; token: string | null; seat: Seat | null }
   | { type: "table"; view: TableView }
   | { type: "player"; view: PlayerView }
   | { type: "advice"; kind: AskKind; advice: AdviceView }
+  | { type: "review"; review: ReviewView }
+  | { type: "alt"; view: AltView }
   | { type: "error"; message: string };
 
 export const ROOM_CODE_LENGTH = 4;

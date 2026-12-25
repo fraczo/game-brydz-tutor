@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SEATS, type Seat } from "@brydz/core";
-import type { TableView, TrickCard } from "@brydz/protocol";
+import type { AltView, ReviewView, TableView, TrickCard } from "@brydz/protocol";
 import { openLink, postJson, type Link } from "../lib/socket.js";
 import { cardText, SEAT_NAME } from "../lib/cards.js";
 
@@ -17,6 +17,8 @@ export function TableApp() {
   const [qrSrc, setQrSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<Link | null>(null);
+  const [review, setReview] = useState<ReviewView | null>(null);
+  const [alt, setAlt] = useState<AltView | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -41,6 +43,8 @@ export function TableApp() {
             setView(m.view);
             setError(null);
           }
+          if (m.type === "review") setReview(m.review);
+          if (m.type === "alt") setAlt(m.view);
           if (m.type === "error") setError(m.message);
         },
         () => current?.send({ type: "join", roomCode: code, role: "table" }),
@@ -177,12 +181,20 @@ export function TableApp() {
             </div>
             <div className="text-right">
               <div className="text-2xl font-bold text-amber-200">N–S {view.result.nsDelta > 0 ? "+" : ""}{view.result.nsDelta}</div>
-              <button
-                className="mt-1 rounded-lg bg-amber-300 px-4 py-2 font-semibold text-emerald-950"
-                onClick={() => link?.send({ type: "next_deal" })}
-              >
-                Następne rozdanie
-              </button>
+              <div className="mt-1 flex justify-end gap-2">
+                <button
+                  className="rounded-lg bg-white/15 px-4 py-2 font-semibold"
+                  onClick={() => { setAlt(null); link?.send({ type: "review" }); }}
+                >
+                  Recenzja rozdania
+                </button>
+                <button
+                  className="rounded-lg bg-amber-300 px-4 py-2 font-semibold text-emerald-950"
+                  onClick={() => link?.send({ type: "next_deal" })}
+                >
+                  Następne rozdanie
+                </button>
+              </div>
             </div>
           </section>
         )}
@@ -198,6 +210,72 @@ export function TableApp() {
           </section>
         )}
       </main>
+      {review && (
+        <ReviewPanel
+          review={review}
+          alt={alt}
+          onAlt={(index) => link?.send({ type: "alt", index })}
+          onClose={() => { setReview(null); setAlt(null); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Recenzja po rozdaniu: strata względem najlepszej karty przy pełnej wiedzy (analiza solverem),
+ * a dla najgroźniejszych zagrań także ocena z wiedzą gracza. „Sprawdź inaczej” nic nie zapisuje.
+ */
+function ReviewPanel({ review, alt, onAlt, onClose }: {
+  review: ReviewView;
+  alt: AltView | null;
+  onAlt: (index: number) => void;
+  onClose: () => void;
+}) {
+  const flagged = review.decisions.filter((d) => d.loss > 0);
+  return (
+    <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/60 p-6">
+      <div className="flex max-h-full w-full max-w-3xl flex-col gap-3 overflow-hidden rounded-2xl bg-emerald-950 p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold">Recenzja rozdania</h2>
+          <button className="rounded bg-white/15 px-3 py-1 text-sm" onClick={onClose}>Zamknij</button>
+        </div>
+        <p className="text-sm text-emerald-100/80">
+          Strata względem najlepszej karty przy pełnej wiedzy: N–S {review.lossBySide.NS} lew, E–W {review.lossBySide.EW} lew.
+          {" "}{review.note}
+        </p>
+        <ul className="flex flex-col gap-1 overflow-y-auto text-sm">
+          {flagged.length === 0 && <li className="text-emerald-100/70">Wszystkie zagrania były najlepsze przy pełnej wiedzy.</li>}
+          {flagged.map((d) => (
+            <li key={d.index} className="rounded-lg bg-black/25 px-3 py-2">
+              <div className="flex items-center justify-between gap-3">
+                <span>
+                  {SEAT_NAME[d.seat]}: zagrano <CardText id={d.cardId} />, najlepsza przy pełnej wiedzy <CardText id={d.bestCardId} />
+                  {" "}(strata {d.loss} {d.loss === 1 ? "lewa" : "lewy"})
+                </span>
+                <button className="shrink-0 rounded bg-white/15 px-2 py-1 text-xs" onClick={() => onAlt(d.index)}>
+                  Sprawdź inaczej
+                </button>
+              </div>
+              {d.withKnowledge && (
+                <div className="mt-1 text-emerald-100/80">{d.withKnowledge.verdict}</div>
+              )}
+              {alt?.index === d.index && (
+                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                  {alt.cards.map((c) => (
+                    <span
+                      key={c.cardId}
+                      className={`rounded px-2 py-1 ${c.played ? "bg-amber-300/30" : "bg-white/10"} ${c.best ? "ring-1 ring-emerald-300" : ""}`}
+                    >
+                      <CardText id={c.cardId} /> → {c.tricks} lew{c.played ? " (zagrana)" : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

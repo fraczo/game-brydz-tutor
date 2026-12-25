@@ -165,6 +165,18 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
       else send(socket, { type: "advice", kind: msg.kind, advice: res });
       return;
     }
+    if (msg.type === "review") {
+      const res = await room.review();
+      if (typeof res === "string") send(socket, { type: "error", message: res });
+      else send(socket, { type: "review", review: res });
+      return;
+    }
+    if (msg.type === "alt") {
+      const res = await room.alt(Number(msg.index));
+      if (typeof res === "string") send(socket, { type: "error", message: res });
+      else send(socket, { type: "alt", view: res });
+      return;
+    }
     const err = await room.submit(conn.token, msg);
     if (err) send(socket, { type: "error", message: err });
   }
