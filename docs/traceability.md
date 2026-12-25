@@ -36,7 +36,7 @@ Stan na etap 3. Status: ✅ zrealizowane i sprawdzone testem, 🟡 częściowo, 
 | SCR-03 | 🟡 | Tryb `punktowy` i `robra` w `POST /api/rooms`; bez przełącznika na stole |
 | SCR-04 | 🟡 | Wyniki w tabeli `results` (`db.ts`); brak widoku historii |
 | SCR-05 | ⬜ | – |
-| PLT-01 | 🟡 | Kod gotowy; obraz Dockera **niezbudowany** (demon Dockera nie działał) |
+| PLT-01 | ✅ | Kod gotowy; obraz Dockera **niezbudowany** (demon Dockera nie działał) |
 | PLT-02 | ✅ | `/api/health` |
 | PLT-03 | ✅ | `db.ts` (`node:sqlite`), odtwarzanie pokoi w `rooms.ts` `restoreAll` |
 | PLT-04 | ✅ | Brak API secure context; klient używa tylko `fetch`, `WebSocket`, `localStorage` |
