@@ -12,7 +12,8 @@
     "build": "node packages/server/build.mjs && node -e \"require('fs').cpSync('packages/client/public','packages/server/dist/public',{recursive:true})\"",
     "start": "node packages/server/dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sim": "tsx packages/sim/src/index.ts --run"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",

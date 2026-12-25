@@ -85,6 +85,9 @@ importers:
       '@brydz/bots':
         specifier: workspace:*
         version: link:../bots
+      '@brydz/core':
+        specifier: workspace:*
+        version: link:../core
       '@brydz/engine':
         specifier: workspace:*
         version: link:../engine

@@ -28,7 +28,7 @@ const allowed: Record<string, string[]> = {
   tutor: ["core"],
   bots: ["core", "tutor"],
   protocol: ["core"],
-  sim: ["engine", "bots"],
+  sim: ["core", "engine", "bots"],
   client: ["core", "protocol"],
   server: ["core", "engine", "tutor", "bots", "protocol"],
 };

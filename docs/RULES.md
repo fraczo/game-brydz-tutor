@@ -1,12 +1,12 @@
 # Zasady gry – specyfikacja legalności
 
-Ten dokument określa, co jest **legalne** w silniku (`packages/engine`). System licytacyjny (`packages/tutor`) określa, co jest **zalecane**. Pozycje oznaczone **[DECYZJA]** trzeba potwierdzić przed etapem 1.
+Ten dokument określa, co jest **legalne** w silniku (`packages/engine`). System licytacyjny (`packages/tutor`) określa, co jest **zalecane**. Pozycje oznaczone **[DECYZJA]** wymagają potwierdzenia; rozstrzygnięte są opisane jako zaimplementowane.
 
 ## 1. Talia i miejsca
 - 52 karty, 4 kolory (pik ♠, kier ♥, karo ♦, trefl ♣), wartości 2–A.
 - Miejsca: N, E, S, W. Partnerzy: N–S i E–W. Kolejność ruchu: N → E → S → W (zgodnie z ruchem wskazówek zegara).
 - Rozdający: zmienia się po każdym rozdaniu zgodnie z ruchem wskazówek. Rozdanie 1: N.
-- Strefy (podatności): cykl 16 rozdań. **[DECYZJA]** przyjąć standardowy cykl: rozdanie 1 bez stref, 2 N–S, 3 E–W, 4 obie, potem przesunięcie. Tabela w `packages/engine/data/vulnerability.json`.
+- Strefy zależą od trybu punktacji: `robra` – strona, która wygrała jedną partię w robrze, jest w strefie; `punktowy` – standardowy cykl 16 rozdań (1 brak, 2 N–S, 3 E–W, 4 obie, …). Kod: `packages/engine/src/vulnerability.ts`.
 
 ## 2. Hierarchia
 - Kolory odzywek od najniższego: ♣ < ♦ < ♥ < ♠ < BA (bez atutów).
@@ -34,7 +34,7 @@ Ten dokument określa, co jest **legalne** w silniku (`packages/engine`). System
 - Dziadek nie zagrywa sam; rozgrywający zagrywa za niego.
 
 ### 4.3 Dziadek
-- Dziadek odkrywa karty po zagraniu pierwszej karty w rozdaniu (przez pierwszego obrońcę). **[DECYZJA]** odkrycie po pierwszej zagrywce czy na początku rozgrywki; w MVP: po pierwszej zagrywce.
+- Dziadek odkrywa karty po zagraniu pierwszej karty w rozdaniu (przez pierwszego obrońcę). Zaimplementowane: zdarzenie `dummy_revealed` po pierwszej karcie.
 - Dziadek nie zagrywa. Rozgrywający zagrywa z obu rąk (własnej i dziadka) w swoim ruchu.
 - Trening: karty dziadka są widoczne na tablecie od odkrycia.
 
@@ -45,16 +45,16 @@ Ten dokument określa, co jest **legalne** w silniku (`packages/engine`). System
 
 ### 4.5 Renons
 - Renons = nieprzestrzeganie obowiązku dokładania.
-- **[DECYZJA]** w MVP: renons wykrywany i zgłaszany graczom, rozdanie kontynuowane, kara zgodnie z tabelą w §6.
+- Silnik odrzuca zagranie niezgodne z obowiązkiem dokładania, więc renons w grze cyfrowej nie może wystąpić. Kara (§6) nie dotyczy gry.
 
 ## 5. Wynik
 - Kontrakt wykonany: suma lew ≥ 6 + poziom.
-- **Przebicia** (ponad kontrakt) i **zadanie** (poniżej) według tabeli wartości (`packages/engine/data/scoring.json`, potwierdzana w etapie 1).
-- Punktacja zapisu robrowego: część pod kreską (za zadanie kontraktu), część nad kreską (premie: partia, małe/wielkie szlemy, przebicia). **[DECYZJA]** dokładne wartości i premie potwierdzić z aktualnym podręcznikiem przed etapem 1.
+- **Przebicia** (ponad kontrakt) i **zadanie** (poniżej) według tabeli wartości (`packages/engine/src/scoring.ts`).
+- Punktacja zapisu robrowego: część pod kreską (za zadanie kontraktu), część nad kreską (premie: partia, małe/wielkie szlemy, przebicia). Wartości (lewy, premie, przebicia, zadanie) są w `packages/engine/src/scoring.ts`. Potwierdzić z aktualnym podręcznikiem przed etapem 3.
 - Zapis punktowy (przełącznik): wynik pojedynczego rozdania bez robra.
 
 ## 6. Kary za renons
-**[DECYZJA]** do ustalenia. Propozycja: –2 do –3 za każdą lewę renonsu zależnie od strefy. Do potwierdzenia.
+Nie dotyczy: silnik nie dopuszcza renonsu (§4.5).
 
 ## 7. Co silnik zapisuje
 - Seed rozdania, dziennik komend, dziennik zdarzeń.
