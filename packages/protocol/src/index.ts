@@ -159,7 +159,8 @@ export type ClientMessage =
   | { type: "review" }
   | { type: "alt"; index: number }
   | { type: "guided"; on: boolean }
-  | { type: "lesson_check"; id: string; answer: LessonAnswer };
+  | { type: "lesson_check"; id: string; answer: LessonAnswer }
+  | { type: "ask_rules"; question: string };
 
 export type ServerMessage =
   | { type: "joined"; roomCode: string; token: string | null; seat: Seat | null }
@@ -169,6 +170,7 @@ export type ServerMessage =
   | { type: "review"; review: ReviewView }
   | { type: "alt"; view: AltView }
   | { type: "lesson_result"; id: string; result: LessonResultView }
+  | { type: "rules_answer"; text: string }
   | { type: "error"; message: string };
 
 export const ROOM_CODE_LENGTH = 4;

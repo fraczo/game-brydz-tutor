@@ -69,3 +69,14 @@ Recenzja i „Sprawdź inaczej” są w pełnej wiedzy, więc wysyłane są po z
 | `GET /api/lessons` | każdy | Lista lekcji (`LessonView`). Ćwiczenia nie zawierają poprawnych odpowiedzi: ocenia je trener. |
 
 `player` zawiera `guided` i `guide` (`title`, `text`) tylko dla telefonu, którego kolej dotyczy. Wskazówka korzysta wyłącznie z `KnowledgeContext` tego miejsca.
+
+## Asystent Gemini i lektor (etap 6, opcjonalne)
+Działają tylko z `GEMINI_API_KEY` (DEPLOYMENT §3). Bez klucza gra działa, a `GET /api/assistant` zwraca `{rules: false, tts: false}`.
+
+| Komunikat / trasa | Kto | Opis |
+|---|---|---|
+| `ask_rules` `{question}` | telefon | Odpowiedź `rules_answer` (`text`) albo `error`. Asystent dostaje tylko pytanie i publiczne zasady (`public-rules.ts`), nigdy ręce ani podpowiedzi. |
+| `POST /api/tts` `{text}` | każdy | WAV z lektorem. Czyta tylko teksty publiczne (lekcje). 503, gdy lektor jest wyłączony lub nie odpowiada. |
+| `GET /api/assistant` | każdy | Dostępność: `rules`, `tts`. |
+
+Klucz idzie w nagłówku `x-goog-api-key`, nie w adresie. Odpowiedzi mają timeout 15 s i nie blokują kolejki pokoju.

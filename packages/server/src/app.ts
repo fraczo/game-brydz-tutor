@@ -10,6 +10,8 @@ import type { ScoringMode } from "@brydz/engine";
 import type { Store } from "./db.js";
 import { Room } from "./room.js";
 import { Rooms } from "./rooms.js";
+import { Assistant, AssistantError, assistantConfigFromEnv } from "./assistant.js";
+import { PUBLIC_RULES } from "./public-rules.js";
 import { playerView, tableView } from "./views.js";
 
 export interface AppOptions {
@@ -18,6 +20,8 @@ export interface AppOptions {
   staticDir?: string;
   publicHost?: string | null;
   botDelayMs?: number;
+  /** Asystent Gemini (opcjonalny). Domyślnie z zmiennych środowiskowych. */
+  assistant?: Assistant;
 }
 
 interface Conn {
@@ -40,6 +44,7 @@ export function lanIp(): string | null {
 
 export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInstance; rooms: Rooms; io: SocketServer }> {
   const app = Fastify({ logger: false });
+  const assistant = opts.assistant ?? new Assistant(assistantConfigFromEnv(process.env), PUBLIC_RULES);
   const conns = new Set<Conn>();
 
   const broadcast = (room: Room) => {
@@ -55,6 +60,16 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
 
   app.get("/api/health", async () => ({ status: "ok", protocolVersion: PROTOCOL_VERSION, engineVersion: ENGINE_VERSION }));
   app.get("/api/lessons", async () => LESSONS);
+  app.get("/api/assistant", async () => ({ rules: assistant.rulesEnabled, tts: assistant.ttsEnabled }));
+  // Lektor: czyta tylko teksty publiczne (lekcje, zasady). Prywatne podpowiedzi nie trafiają tutaj.
+  app.post<{ Body: { text?: unknown } }>("/api/tts", async (req, reply) => {
+    try {
+      const wav = await assistant.speak(String(req.body?.text ?? ""));
+      return reply.type("audio/wav").send(wav);
+    } catch (err) {
+      return reply.code(err instanceof AssistantError ? 503 : 500).send({ error: err instanceof AssistantError ? err.message : "błąd lektora" });
+    }
+  });
 
   app.post<{ Body: { scoring?: ScoringMode } }>("/api/rooms", async (req) => {
     const scoring = req.body?.scoring === "punktowy" ? "punktowy" : "robra";
@@ -121,6 +136,14 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
       send(socket, { type: "joined", roomCode: room.code, token: conn.token, seat });
       broadcast(room);
       return;
+    }
+    if (msg.type === "ask_rules") {
+      try {
+        const text = await assistant.askRules(String(msg.question ?? ""));
+        return send(socket, { type: "rules_answer", text });
+      } catch (err) {
+        return send(socket, { type: "error", message: err instanceof AssistantError ? err.message : "błąd asystenta" });
+      }
     }
     if (msg.type === "lesson_check") {
       // Lekcje nie zależą od pokoju: odpowiedź ocenia trener, bez stanu stołu.

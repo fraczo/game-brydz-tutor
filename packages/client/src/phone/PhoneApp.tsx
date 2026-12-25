@@ -22,6 +22,7 @@ export function PhoneApp() {
   const [error, setError] = useState<string | null>(null);
   const [advice, setAdvice] = useState<{ kind: AskKind; advice: AdviceView } | null>(null);
   const [lessonResult, setLessonResult] = useState<{ id: string; result: LessonResultView } | null>(null);
+  const [rulesAnswer, setRulesAnswer] = useState<string | null>(null);
   const linkRef = useRef<Link | null>(null);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export function PhoneApp() {
         if (m.type === "joined" && m.token) localStorage.setItem(tokenKey(joinedCode), m.token);
         if (m.type === "advice") setAdvice({ kind: m.kind, advice: m.advice });
         if (m.type === "lesson_result") setLessonResult({ id: m.id, result: m.result });
+        if (m.type === "rules_answer") setRulesAnswer(m.text);
         if (m.type === "error") setError(m.message);
       },
       () => link.send({ type: "join", roomCode: joinedCode, role: "phone", token }),
@@ -85,6 +87,11 @@ export function PhoneApp() {
       error={error}
       advice={advice}
       lessonResult={lessonResult}
+      rulesAnswer={rulesAnswer}
+      onAskRules={(question) => {
+        setRulesAnswer(null);
+        linkRef.current?.send({ type: "ask_rules", question });
+      }}
       onLessonAnswer={(id, answer: LessonAnswer) => {
         setLessonResult(null);
         linkRef.current?.send({ type: "lesson_check", id, answer });
@@ -155,6 +162,8 @@ function GameView({
   error,
   advice,
   lessonResult,
+  rulesAnswer,
+  onAskRules,
   onLessonAnswer,
   onGuided,
   onCloseAdvice,
@@ -168,6 +177,8 @@ function GameView({
   error: string | null;
   advice: { kind: AskKind; advice: AdviceView } | null;
   lessonResult: { id: string; result: LessonResultView } | null;
+  rulesAnswer: string | null;
+  onAskRules: (question: string) => void;
   onLessonAnswer: (id: string, answer: LessonAnswer) => void;
   onGuided: (on: boolean) => void;
   onCloseAdvice: () => void;
@@ -198,6 +209,8 @@ function GameView({
       {lessonsOpen && (
         <LessonsPanel
           result={lessonResult}
+          rulesAnswer={rulesAnswer}
+          onAskRules={onAskRules}
           onAnswer={onLessonAnswer}
           onClose={() => setLessonsOpen(false)}
         />
@@ -383,21 +396,31 @@ function AuctionStrip({ view, onAsk }: { view: PlayerView; onAsk: (kind: AskKind
 /** Lekcje i ćwiczenia (lista z serwera, odpowiedź ocenia trener). Panel przewija się tylko wewnątrz. */
 function LessonsPanel({
   result,
+  rulesAnswer,
+  onAskRules,
   onAnswer,
   onClose,
 }: {
   result: { id: string; result: LessonResultView } | null;
+  rulesAnswer: string | null;
+  onAskRules: (question: string) => void;
   onAnswer: (id: string, answer: LessonAnswer) => void;
   onClose: () => void;
 }) {
   const [lessons, setLessons] = useState<LessonView[] | null>(null);
   const [current, setCurrent] = useState<LessonView | null>(null);
+  const [assistant, setAssistant] = useState<{ rules: boolean; tts: boolean }>({ rules: false, tts: false });
+  const [question, setQuestion] = useState("");
 
   useEffect(() => {
     fetch("/api/lessons")
       .then((r) => r.json())
       .then((data: LessonView[]) => setLessons(data))
       .catch(() => setLessons([]));
+    fetch("/api/assistant")
+      .then((r) => r.json())
+      .then((a: { rules: boolean; tts: boolean }) => setAssistant(a))
+      .catch(() => undefined);
   }, []);
 
   const shown = current && result?.id === current.id ? result.result : null;
@@ -412,6 +435,28 @@ function LessonsPanel({
           {current ? "Wstecz" : "Zamknij"}
         </button>
       </div>
+      {!current && assistant.rules && (
+        <div className="flex flex-col gap-2 rounded-lg bg-black/25 p-2">
+          <div className="text-xs text-emerald-100/70">Zapytaj o zasadę (odpowiedź z publicznych zasad, nie o twoje karty):</div>
+          <div className="flex gap-2">
+            <input
+              value={question}
+              maxLength={500}
+              onChange={(e) => setQuestion(e.target.value)}
+              className="min-w-0 flex-1 rounded-md bg-black/30 px-2 py-1 text-sm"
+              placeholder="np. Kiedy otwieram 1BA?"
+            />
+            <button
+              disabled={!question.trim()}
+              onClick={() => onAskRules(question.trim())}
+              className="rounded-md bg-sky-300 px-3 text-sm font-semibold text-sky-950 disabled:opacity-40"
+            >
+              Zapytaj
+            </button>
+          </div>
+          {rulesAnswer && <div className="text-sm leading-snug">{rulesAnswer}</div>}
+        </div>
+      )}
       {!current && (
         <ul className="flex flex-col gap-1">
           {lessons === null && <li className="text-sm text-emerald-100/70">Ładuję lekcje…</li>}
@@ -428,6 +473,7 @@ function LessonsPanel({
       {current && (
         <>
           <p className="text-sm leading-snug">{current.text}</p>
+          {assistant.tts && <SpeakButton text={current.text} />}
           {current.exercise && (
             <Exercise
               key={current.id}
@@ -442,6 +488,43 @@ function LessonsPanel({
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Lektor czyta wyłącznie tekst publiczny (lekcja), nigdy podpowiedź dotyczącą ręki. */
+function SpeakButton({ text }: { text: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          try {
+            const res = await fetch("/api/tts", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ text }),
+            });
+            if (!res.ok) throw new Error("lektor niedostępny");
+            const url = URL.createObjectURL(await res.blob());
+            const audio = new Audio(url);
+            audio.onended = () => URL.revokeObjectURL(url);
+            await audio.play();
+          } catch {
+            setErr("Lektor nie odpowiedział.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="rounded-md bg-white/10 px-2 py-1 font-semibold disabled:opacity-40"
+      >
+        {busy ? "Czytam…" : "Przeczytaj na głos"}
+      </button>
+      {err && <span className="text-amber-200">{err}</span>}
     </div>
   );
 }

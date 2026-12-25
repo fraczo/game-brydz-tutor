@@ -29,8 +29,8 @@ Stan na etap 3. Status: ✅ zrealizowane i sprawdzone testem, 🟡 częściowo, 
 | TUT-06 | ✅ | `undo` i `retry` w `room.ts`; test cofnięcia w `training.test.ts` |
 | TUT-07 | 🟡 | Recenzja zagrań z pełną wiedzą i oceną z wiedzą gracza (`analysis.ts`, `review`); licytacja nieobjęta; próbki bez wag z licytacji (RULES §9) |
 | TUT-08 | 🟡 | Prowadzone rozdanie (`guideFor`, przełącznik na telefonie) i 5 ćwiczeń (`lessons.ts`); scenariusze i prowadzenie gry zagrywanej są podstawowe |
-| TUT-09 | ⬜ | Gemini – etap 6 |
-| TUT-10 | ⬜ | Lektor – etap 6 |
+| TUT-09 | 🟡 | Pytania o zasady przez `ask_rules` (`assistant.ts`), testy z atrapą HTTP; brak testu z prawdziwym kluczem |
+| TUT-10 | 🟡 | Lektor `POST /api/tts` (tylko teksty publiczne), WAV z PCM; brak testu z prawdziwym kluczem |
 | SCR-01 | ✅ | `scoring.ts` (`breakdown`), `TableApp.tsx` |
 | SCR-02 | ✅ | `vulnerability.ts` (`addBelowLine`), test robra |
 | SCR-03 | 🟡 | Tryb `punktowy` i `robra` w `POST /api/rooms`; bez przełącznika na stole |

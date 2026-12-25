@@ -14,6 +14,10 @@ Serwer słucha na porcie **8082**. Tablet: `http://<IP>:8082/stol/`. Telefony sk
 | `DATA_DIR` | `./data` (w Dockerze `/data`) | Katalog z `brydz.sqlite` |
 | `STATIC_DIR` | `packages/client/dist` (w Dockerze `/app/public`) | Zbudowany klient |
 | `PUBLIC_HOST` | (wykrywany) | Adres IP w kodzie QR, gdy wykrywanie wybiera złą kartę sieciową |
+| `GEMINI_API_KEY` | (brak) | Klucz do asystenta zasad i lektora. Bez klucza gra działa, a pytania i lektor są wyłączone |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Model do pytań o zasady |
+| `GEMINI_TTS_MODEL` | `gemini-2.5-flash-preview-tts` | Model lektora |
+| `GEMINI_TTS_VOICE` | `Kore` | Głos lektora |
 
 ## Rozwój
 ```bash
