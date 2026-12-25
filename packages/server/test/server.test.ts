@@ -140,7 +140,7 @@ describe("telefon i miejsce", () => {
     const joined = await waitFor(() => lastJoined(phone), "joined");
     expect(joined.seat).toBe("S");
     await waitFor(() => (lastPlayer(phone)?.actingFor === "S" && lastPlayer(phone)?.table.phase === "bidding" ? true : undefined), "kolej S");
-    phone.send({ type: "bid", bid: { kind: "double" } });
+    phone.send({ type: "bid", bid: { kind: "redouble" } });
     const err = await waitFor(
       () => [...phone.msgs].reverse().find((m) => m.type === "error"),
       "błąd kontry",

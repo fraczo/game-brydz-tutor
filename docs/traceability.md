@@ -1,6 +1,6 @@
 # Śledzenie wymagań
 
-Stan na etap 2. Status: ✅ zrealizowane i sprawdzone testem, 🟡 częściowo, ⬜ jeszcze nie.
+Stan na etap 3. Status: ✅ zrealizowane i sprawdzone testem, 🟡 częściowo, ⬜ jeszcze nie.
 
 | ID | Status | Gdzie / test |
 |---|---|---|
@@ -21,7 +21,16 @@ Stan na etap 2. Status: ✅ zrealizowane i sprawdzone testem, 🟡 częściowo, 
 | GAM-04 | ✅ | `game.ts`: `dummy_revealed` |
 | GAM-05 | ✅ | `scoring.ts`: tabele w testach |
 | GAM-06 | ✅ | Renons odrzucany przez silnik (`game.ts`) |
-| TUT-01..10 | ⬜ | Etap 3–6 |
+| TUT-01 | ✅ | „Co to znaczy?” – `tutor/src/advise.ts` `meaningOf`; test „znaczenie odzywki” w `training.test.ts` |
+| TUT-02 | ✅ | „Podpowiedź” – `recommendCall` i `adviseCard`; test `tutor.test.ts`; niepewność w polu `confidence` |
+| TUT-03 | ✅ | „Dlaczego?” – `explainLast` w `room.ts`, z wiedzą z chwili decyzji |
+| TUT-04 | ✅ | `meaningOf`: odzywka spoza systemu → „nie pasuje do wersji szkoleniowej”; test w `tutor.test.ts` |
+| TUT-05 | ✅ | `reveal` w `room.ts`, testy w `training.test.ts` |
+| TUT-06 | ✅ | `undo` i `retry` w `room.ts`; test cofnięcia w `training.test.ts` |
+| TUT-07 | 🟡 | Analiza z pełną wiedzą nie jest jeszcze osobną funkcją (etap 4, solver) |
+| TUT-08 | ⬜ | Prowadzone rozdanie – etap 5 |
+| TUT-09 | ⬜ | Gemini – etap 6 |
+| TUT-10 | ⬜ | Lektor – etap 6 |
 | SCR-01 | ✅ | `scoring.ts` (`breakdown`), `TableApp.tsx` |
 | SCR-02 | ✅ | `vulnerability.ts` (`addBelowLine`), test robra |
 | SCR-03 | 🟡 | Tryb `punktowy` i `robra` w `POST /api/rooms`; bez przełącznika na stole |
@@ -34,4 +43,5 @@ Stan na etap 2. Status: ✅ zrealizowane i sprawdzone testem, 🟡 częściowo, 
 | NFR-01 | ✅ | Test prywatności stołu; brak kart w logach (serwer nie loguje komend) |
 | NFR-02 | ✅ | `engine.test.ts`: odtworzenie z dziennika zgodne |
 | NFR-03 | ✅ | Gra nie wymaga Gemini ani internetu |
-| NFR-04 | 🟡 | Boty bez solvera, decyzje natychmiastowe |
+| NFR-04 | 🟡 | Boty na regułach WJ v0, decyzje natychmiastowe (bez solvera) |
+| – | ✅ | Pytanie o zasady otwarte (TUT-09) nie jest wymagane do gry |

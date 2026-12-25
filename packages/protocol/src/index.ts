@@ -18,6 +18,16 @@ export interface TrickCard {
   cardId: string;
 }
 
+/** Porada trenera wysyłana tylko do pytającego telefonu. */
+export interface AdviceView {
+  title: string;
+  text: string;
+  confidence: "wysoka" | "średnia" | "niska";
+  ruleId: string | null;
+}
+
+export type AskKind = "hint" | "why" | "meaning";
+
 export interface ResultView {
   contract: string;
   declarer: Seat;
@@ -50,6 +60,12 @@ export interface TableView {
   tricksWon: Record<Side, number>;
   rubber: { gamesWon: Record<Side, number>; below: Record<Side, number>; finished: boolean; bonus: Record<Side, number> } | null;
   result: ResultView | null;
+  /** Tryb treningowy: karty mogą być odsłonięte, a rozdanie cofane. */
+  training: boolean;
+  /** Odsłonięte ręce (tylko w treningu). */
+  revealed: Partial<Record<Seat, string[]>>;
+  /** Rozdanie było cofane, więc wynik zapisany jest z oznaczeniem „z cofnięciem”. */
+  tainted: boolean;
 }
 
 /** Widok telefonu: stół + własne karty i legalne ruchy. */
@@ -71,12 +87,18 @@ export type ClientMessage =
   | { type: "bid"; bid: Bid }
   | { type: "play"; cardId: string }
   | { type: "next_deal" }
-  | { type: "set_controller"; seat: Seat; controller: "human" | "bot" };
+  | { type: "set_controller"; seat: Seat; controller: "human" | "bot" }
+  | { type: "training"; on: boolean }
+  | { type: "reveal"; scope: "self" | "all"; on: boolean }
+  | { type: "undo" }
+  | { type: "retry" }
+  | { type: "ask"; kind: AskKind; index?: number };
 
 export type ServerMessage =
   | { type: "joined"; roomCode: string; token: string | null; seat: Seat | null }
   | { type: "table"; view: TableView }
   | { type: "player"; view: PlayerView }
+  | { type: "advice"; kind: AskKind; advice: AdviceView }
   | { type: "error"; message: string };
 
 export const ROOM_CODE_LENGTH = 4;

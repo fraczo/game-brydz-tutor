@@ -1,35 +1,20 @@
-import type { Bid, KnowledgeContext } from "@brydz/core";
+import { bidLabel, type Bid, type KnowledgeContext } from "@brydz/core";
+import { recommendCall, adviseCard } from "@brydz/tutor";
 
 /**
- * Boty działają wyłącznie na KnowledgeContext swojego miejsca (ADR-0001).
- * Dostają listę legalnych ruchów od serwera i tylko z niej wybierają.
+ * Boty działają wyłącznie na KnowledgeContext swojego miejsca (ADR-0001) i wybierają
+ * tylko spośród legalnych ruchów podanych przez serwer. Licytacja korzysta z tego samego
+ * systemu co trener, więc bot i podpowiedź nie mogą sobie przeczyć.
  */
 
-const HCP: Record<string, number> = { A: 4, K: 3, Q: 2, J: 1 };
-
-export function hcp(cards: readonly string[]): number {
-  return cards.reduce((n, id) => n + (HCP[id[1]!] ?? 0), 0);
-}
-
-function longestSuit(cards: readonly string[]): "C" | "D" | "H" | "S" {
-  const count = { C: 0, D: 0, H: 0, S: 0 };
-  for (const id of cards) count[id[0] as keyof typeof count]++;
-  const order = ["S", "H", "D", "C"] as const;
-  return order.reduce((best, s) => (count[s] > count[best] ? s : best), "C" as "C" | "D" | "H" | "S");
-}
-
-/** Prosta licytacja: otwarcie 1 w najdłuższym kolorze przy 12+ PC, reszta pas. */
 export function decideBid(ctx: KnowledgeContext, legal: readonly Bid[]): Bid {
-  const contractsMade = ctx.auction.some((a) => a !== "pas");
-  if (!contractsMade && hcp(ctx.ownHand) >= 12) {
-    const want: Bid = { kind: "contract", level: 1, strain: longestSuit(ctx.ownHand) };
-    if (legal.some((b) => JSON.stringify(b) === JSON.stringify(want))) return want;
-  }
+  const advice = recommendCall(ctx, legal);
+  if (advice.bid && legal.some((b) => bidLabel(b) === bidLabel(advice.bid!))) return advice.bid;
   return legal.find((b) => b.kind === "pass") ?? legal[0]!;
 }
 
-/** Gra najniższą legalną kartą (nie wygrywa lewy bez potrzeby). */
-export function decidePlay(_ctx: KnowledgeContext, legal: readonly string[]): string {
-  const byRank = (id: string) => "23456789TJQKA".indexOf(id[1]!);
-  return legal.slice().sort((a, b) => byRank(a) - byRank(b))[0]!;
+/** Gra zaleconą kartą (ta sama heurystyka co podpowiedź trenera). */
+export function decidePlay(ctx: KnowledgeContext, legal: readonly string[]): string {
+  const advice = adviseCard(ctx, ctx.seat, ctx.ownHand, legal);
+  return advice.cardId && legal.includes(advice.cardId) ? advice.cardId : legal[0]!;
 }

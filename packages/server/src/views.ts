@@ -1,4 +1,4 @@
-import { cardId, SEATS, type Contract, type Seat } from "@brydz/core";
+import { cardId, SEATS, type Contract, type KnowledgeContext, type Seat } from "@brydz/core";
 import { bidLabel, legalBids, legalPlays, type DealState, type TrickPlay } from "@brydz/engine";
 import type { PlayerView, TableView, TrickCard } from "@brydz/protocol";
 import type { Room } from "./room.js";
@@ -6,6 +6,23 @@ import type { Room } from "./room.js";
 /** Etykieta kontraktu, np. „4♠X”, „3BA”. */
 export const contractLabel = (c: Pick<Contract, "level" | "strain" | "modifier">): string =>
   bidLabel({ kind: "contract", level: c.level, strain: c.strain }) + c.modifier;
+
+/**
+ * Wiedza uczestnika w danym stanie (ADR-0001): własna ręka, dziadek tylko po odkryciu,
+ * publiczna licytacja i zagrania. Tylko ten obiekt trafia do trenera i botów.
+ */
+export function knowledgeOf(s: DealState, seat: Seat): KnowledgeContext {
+  return {
+    seat,
+    ownHand: s.hands[seat].map(cardId),
+    dummyHand: s.dummyRevealed && s.dummy ? s.hands[s.dummy].map(cardId) : null,
+    auction: s.auction,
+    contract: s.contract,
+    trick: s.trick.map((p) => ({ seat: p.seat, cardId: cardId(p.card) })),
+    play: s.completedTricks.flat().map((p) => ({ seat: p.seat, cardId: cardId(p.card) })),
+    board: { dealer: s.config.dealer, vulnerable: (["NS", "EW"] as const).filter((side) => s.vulnerable[side]) },
+  };
+}
 
 const toTrick = (cards: readonly TrickPlay[]): TrickCard[] =>
   cards.map((p) => ({ seat: p.seat, cardId: cardId(p.card) }));
@@ -40,6 +57,9 @@ export function tableView(room: Room): TableView {
     rubber: s.rubber
       ? { gamesWon: s.rubber.gamesWon, below: s.rubber.below, finished: s.rubber.finished, bonus: s.rubber.bonus }
       : null,
+    training: room.training,
+    revealed: Object.fromEntries([...room.revealed].map((seat) => [seat, s.hands[seat].map(cardId)])),
+    tainted: room.tainted,
     result: s.result
       ? {
           contract: contractLabel(s.result.contract),

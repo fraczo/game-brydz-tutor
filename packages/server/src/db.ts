@@ -10,6 +10,8 @@ export interface RoomRow {
   seats: Seats;
   /** Robr na początku bieżącego rozdania (potrzebny do odtworzenia). */
   startRubber: Rubber | null;
+  training: boolean;
+  tainted: boolean;
 }
 
 /** Trwały zapis: pokoje, dziennik komend per rozdanie i wyniki. Zapis przed rozgłoszeniem (CLAUDE.md). */
@@ -22,7 +24,8 @@ export class Store {
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS rooms (
         code TEXT PRIMARY KEY, seed TEXT NOT NULL, scoring TEXT NOT NULL, board_no INTEGER NOT NULL,
-        seats_json TEXT NOT NULL, start_rubber_json TEXT, created_at INTEGER NOT NULL
+        seats_json TEXT NOT NULL, start_rubber_json TEXT, training INTEGER NOT NULL DEFAULT 0,
+        tainted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS commands (
         room TEXT NOT NULL, board_no INTEGER NOT NULL, seq INTEGER NOT NULL, cmd_json TEXT NOT NULL,
@@ -37,13 +40,13 @@ export class Store {
 
   saveRoom(row: RoomRow): void {
     this.db
-      .prepare(`INSERT INTO rooms (code, seed, scoring, board_no, seats_json, start_rubber_json, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+      .prepare(`INSERT INTO rooms (code, seed, scoring, board_no, seats_json, start_rubber_json, training, tainted, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(code) DO UPDATE SET board_no = excluded.board_no, seats_json = excluded.seats_json,
-          start_rubber_json = excluded.start_rubber_json`)
+          start_rubber_json = excluded.start_rubber_json, training = excluded.training, tainted = excluded.tainted`)
       .run(
         row.code, row.seed, row.scoring, row.boardNo, JSON.stringify(row.seats),
-        row.startRubber ? JSON.stringify(row.startRubber) : null, Date.now(),
+        row.startRubber ? JSON.stringify(row.startRubber) : null, row.training ? 1 : 0, row.tainted ? 1 : 0, Date.now(),
       );
   }
 
@@ -66,6 +69,8 @@ export class Store {
       boardNo: Number(r.board_no),
       seats: JSON.parse(String(r.seats_json)) as Seats,
       startRubber: r.start_rubber_json ? (JSON.parse(String(r.start_rubber_json)) as Rubber) : null,
+      training: Number(r.training) === 1,
+      tainted: Number(r.tainted) === 1,
     }));
   }
 
@@ -74,6 +79,19 @@ export class Store {
       .prepare("SELECT cmd_json FROM commands WHERE room = ? AND board_no = ? ORDER BY seq")
       .all(room, boardNo) as { cmd_json: string }[];
     return rows.map((r) => JSON.parse(r.cmd_json) as Command);
+  }
+
+  /** Usuwa zapisane ruchy od numeru `fromSeq` (cofnięcie). */
+  truncateCommands(room: string, boardNo: number, fromSeq: number): void {
+    this.db.prepare("DELETE FROM commands WHERE room = ? AND board_no = ? AND seq >= ?").run(room, boardNo, fromSeq);
+  }
+
+  clearCommands(room: string, boardNo: number): void {
+    this.db.prepare("DELETE FROM commands WHERE room = ? AND board_no = ?").run(room, boardNo);
+  }
+
+  deleteResult(room: string, boardNo: number): void {
+    this.db.prepare("DELETE FROM results WHERE room = ? AND board_no = ?").run(room, boardNo);
   }
 
   roomExists(code: string): boolean {

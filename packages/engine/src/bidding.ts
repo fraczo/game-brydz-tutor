@@ -1,4 +1,5 @@
 import { nextSeat, sideOf, STRAINS, type Bid, type Contract, type Level, type Seat, type Strain } from "@brydz/core";
+export { bidLabel } from "@brydz/core";
 
 export type { Bid, Contract };
 
@@ -102,11 +103,4 @@ export function legalBids(dealer: Seat, entries: readonly AuctionEntry[], seat: 
   return out;
 }
 
-export const bidLabel = (bid: Bid): string => {
-  if (bid.kind === "pass") return "pas";
-  if (bid.kind === "double") return "X";
-  if (bid.kind === "redouble") return "XX";
-  const sym: Record<string, string> = { C: "♣", D: "♦", H: "♥", S: "♠", NT: "BA" };
-  return `${bid.level}${sym[bid.strain]}`;
-};
 

@@ -36,7 +36,7 @@ export class Rooms {
       this.opts.store,
     );
     this.rooms.set(code, room);
-    room.persistRoom();
+    room.save();
     room.kick();
     return room;
   }
@@ -53,6 +53,8 @@ export class Rooms {
           seed: row.seed,
           seats: row.seats,
           startRubber: row.startRubber,
+          training: row.training,
+          tainted: row.tainted,
           botDelayMs: this.opts.botDelayMs,
           onChange: this.opts.onChange,
         },

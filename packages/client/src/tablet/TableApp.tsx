@@ -80,8 +80,33 @@ export function TableApp() {
             {view.scoring === "robra" ? "zapis robrowy" : "zapis punktowy"}
           </div>
         </div>
+        <div className="flex flex-col gap-2">
+          <button
+            onClick={() => link?.send({ type: "training", on: !view.training })}
+            className={`rounded-lg px-3 py-2 text-sm font-semibold ${view.training ? "bg-amber-300 text-emerald-950" : "bg-white/15"}`}
+          >
+            Tryb treningowy: {view.training ? "włączony" : "wyłączony"}
+          </button>
+          {view.training && (
+            <div className="flex gap-2">
+              <button className="rounded bg-white/15 px-3 py-1 text-sm" onClick={() => link?.send({ type: "undo" })}>Cofnij</button>
+              <button className="rounded bg-white/15 px-3 py-1 text-sm" onClick={() => link?.send({ type: "retry" })}>Powtórz rozdanie</button>
+              <button
+                className="rounded bg-white/15 px-3 py-1 text-sm"
+                onClick={() => link?.send({ type: "reveal", scope: "all", on: Object.keys(view.revealed).length < 4 })}
+              >
+                {Object.keys(view.revealed).length < 4 ? "Odsłoń wszystkie" : "Ukryj wszystkie"}
+              </button>
+            </div>
+          )}
+        </div>
         {error && <div className="ml-auto rounded bg-red-900/70 px-3 py-2 text-sm">{error}</div>}
       </header>
+      {view.training && (
+        <div className="rounded-lg bg-amber-300/25 px-4 py-1 text-center text-sm text-amber-100">
+          Tryb treningowy: odsłonięte ręce są widoczne na stole. Rozdanie z cofnięciem jest oznaczone.
+        </div>
+      )}
 
       <main className="grid flex-1 grid-cols-[1fr_1.4fr_1fr] grid-rows-[1fr_1.6fr_1fr] gap-3">
         {SEATS.map((seat) => (
@@ -144,6 +169,7 @@ export function TableApp() {
             <div>
               <div className="text-lg font-semibold">
                 {view.result.contract} {view.result.made ? "wykonany" : "zadany"} ({SEAT_NAME[view.result.declarer]})
+                {view.tainted && <span className="ml-2 rounded bg-amber-300/30 px-2 text-sm">z cofnięciem</span>}
               </div>
               <div className="text-sm text-emerald-100/80">
                 {view.result.breakdown.map((b) => `${b.label} ${b.points}`).join(" · ")}
@@ -178,7 +204,7 @@ export function TableApp() {
 
 function SeatPanel({ seat, info, view }: { seat: Seat; info: TableView["seats"][number]; view: TableView }) {
   const isTurn = view.turn === seat;
-  const dummyCards = view.dummy === seat && view.dummyHand ? view.dummyHand : null;
+  const dummyCards = view.dummy === seat && view.dummyHand ? view.dummyHand : view.revealed[seat] ?? null;
   return (
     <div
       className={`w-full rounded-2xl border p-3 transition ${

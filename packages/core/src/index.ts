@@ -17,6 +17,8 @@ export const nextSeat = (seat: Seat): Seat => SEATS[(SEATS.indexOf(seat) + 1) % 
 export type Side = "NS" | "EW";
 export const sideOf = (seat: Seat): Side => (seat === "N" || seat === "S" ? "NS" : "EW");
 
+import type { Bid, Contract } from "./bidding-types.js";
+
 export * from "./cards.js";
 
 /**
@@ -26,15 +28,20 @@ export * from "./cards.js";
 export interface KnowledgeContext {
   /** Miejsce uczestnika, dla którego liczona jest wiedza. */
   readonly seat: Seat;
-  /** Karty własne (identyfikatory kart, np. "SA"). */
+  /** Ręka, którą uczestnik ma teraz (identyfikatory kart, np. "SA"). */
   readonly ownHand: readonly string[];
-  /** Karty dziadka, jeśli zostały odkryte; w przeciwnym razie null. */
+  /** Ręka dziadka, jeśli została odkryta; w przeciwnym razie null. */
   readonly dummyHand: readonly string[] | null;
-  /** Publiczna historia licytacji (odzywki, pasy, kontry). */
-  readonly auction: readonly string[];
-  /** Publiczna historia zagranych kart w kolejności. */
-  readonly play: readonly string[];
-  /** Publiczne dane rozdania: rozdający, strefa, konwencje. */
+  /** Publiczna historia licytacji z miejscami, w kolejności. */
+  readonly auction: readonly { readonly seat: Seat; readonly bid: Bid }[];
+  /** Kontrakt, jeśli licytacja się zakończyła. */
+  readonly contract: Contract | null;
+  /** Karty bieżącej lewy w kolejności zagrywania. */
+  readonly trick: readonly { readonly seat: Seat; readonly cardId: string }[];
+  /** Wszystkie zagrane karty w kolejności (publiczne). */
+  readonly play: readonly { readonly seat: Seat; readonly cardId: string }[];
+  /** Publiczne dane rozdania. */
   readonly board: { readonly dealer: Seat; readonly vulnerable: readonly Side[] };
 }
 export * from "./bidding-types.js";
+export * from "./tricks.js";

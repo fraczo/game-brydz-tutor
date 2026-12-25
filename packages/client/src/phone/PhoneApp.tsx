@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SEATS, type Bid, type Seat } from "@brydz/core";
-import type { PlayerView } from "@brydz/protocol";
+import type { AdviceView, AskKind, PlayerView } from "@brydz/protocol";
 import { openLink, type Link } from "../lib/socket.js";
 import { cardText, SEAT_NAME } from "../lib/cards.js";
 
@@ -20,6 +20,7 @@ export function PhoneApp() {
   const [joinedCode, setJoinedCode] = useState<string | null>(params.get("r") && /^\d{4}$/.test(params.get("r")!) ? params.get("r") : null);
   const [view, setView] = useState<PlayerView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [advice, setAdvice] = useState<{ kind: AskKind; advice: AdviceView } | null>(null);
   const linkRef = useRef<Link | null>(null);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export function PhoneApp() {
           setError(null);
         }
         if (m.type === "joined" && m.token) localStorage.setItem(tokenKey(joinedCode), m.token);
+        if (m.type === "advice") setAdvice({ kind: m.kind, advice: m.advice });
         if (m.type === "error") setError(m.message);
       },
       () => link.send({ type: "join", roomCode: joinedCode, role: "phone", token }),
@@ -79,6 +81,13 @@ export function PhoneApp() {
     <GameView
       view={view}
       error={error}
+      advice={advice}
+      onCloseAdvice={() => setAdvice(null)}
+      onAsk={(kind, index) => {
+        setError(null);
+        linkRef.current?.send({ type: "ask", kind, index });
+      }}
+      onReveal={(on) => linkRef.current?.send({ type: "reveal", scope: "self", on })}
       onBid={(bid) => {
         setError(null);
         linkRef.current?.send({ type: "bid", bid });
@@ -136,12 +145,20 @@ function SeatPicker({
 function GameView({
   view,
   error,
+  advice,
+  onCloseAdvice,
+  onAsk,
+  onReveal,
   onBid,
   onPlay,
   onNextDeal,
 }: {
   view: PlayerView;
   error: string | null;
+  advice: { kind: AskKind; advice: AdviceView } | null;
+  onCloseAdvice: () => void;
+  onAsk: (kind: AskKind, index?: number) => void;
+  onReveal: (on: boolean) => void;
   onBid: (bid: Bid) => void;
   onPlay: (cardId: string) => void;
   onNextDeal: () => void;
@@ -161,7 +178,8 @@ function GameView({
       : "";
 
   return (
-    <div className="flex h-dvh flex-col gap-2 overflow-hidden p-3">
+    <div className="relative flex h-dvh flex-col gap-2 overflow-hidden p-3">
+      {advice && <AdvicePanel advice={advice} onClose={onCloseAdvice} />}
       <header className="flex items-center justify-between gap-2">
         <div>
           <div className="text-xs uppercase tracking-wider text-emerald-100/60">
@@ -183,7 +201,31 @@ function GameView({
 
       {error && <div className="rounded-lg bg-red-900/70 px-3 py-1 text-sm">{error}</div>}
 
-      <AuctionStrip view={view} />
+      <div className="flex gap-2">
+        <button
+          disabled={!mine}
+          onClick={() => onAsk("hint")}
+          className="flex-1 rounded-lg bg-sky-300 px-2 py-2 text-sm font-semibold text-sky-950 disabled:opacity-40"
+        >
+          Podpowiedź
+        </button>
+        <button
+          onClick={() => onAsk("why")}
+          className="flex-1 rounded-lg bg-white/15 px-2 py-2 text-sm font-semibold"
+        >
+          Dlaczego?
+        </button>
+        {t.training && (
+          <button
+            onClick={() => onReveal(!t.revealed[view.seat!])}
+            className="flex-1 rounded-lg bg-amber-300/30 px-2 py-2 text-sm font-semibold"
+          >
+            {t.revealed[view.seat!] ? "Ukryj rękę" : "Odsłoń rękę"}
+          </button>
+        )}
+      </div>
+
+      <AuctionStrip view={view} onAsk={onAsk} />
 
       <div className="min-h-0 flex-1">
         {t.phase === "bidding" && mine && <BidPanel legal={legalBids} onBid={onBid} />}
@@ -281,15 +323,41 @@ function TrickStrip({ view }: { view: PlayerView }) {
   );
 }
 
-function AuctionStrip({ view }: { view: PlayerView }) {
-  const last = view.table.auction.slice(-8);
+function AuctionStrip({ view, onAsk }: { view: PlayerView; onAsk: (kind: AskKind, index?: number) => void }) {
+  const all = view.table.auction;
+  const offset = Math.max(0, all.length - 8);
   return (
     <div className="flex min-h-6 flex-wrap gap-1 text-xs text-emerald-100/80">
-      {last.map((a, i) => (
-        <span key={i} className="rounded bg-black/25 px-1.5 py-0.5">
+      {all.slice(offset).map((a, i) => (
+        <button
+          key={offset + i}
+          onClick={() => onAsk("meaning", offset + i)}
+          className="rounded bg-black/25 px-1.5 py-0.5 underline-offset-2 hover:underline"
+          title="Co to znaczy?"
+        >
           {a.seat}: {a.label}
-        </span>
+        </button>
       ))}
+    </div>
+  );
+}
+
+function AdvicePanel({
+  advice,
+  onClose,
+}: {
+  advice: { kind: AskKind; advice: AdviceView };
+  onClose: () => void;
+}) {
+  const a = advice.advice;
+  return (
+    <div className="absolute inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-amber-300/50 bg-emerald-950/95 p-4 shadow-2xl">
+      <div className="flex items-start justify-between gap-3">
+        <div className="font-semibold text-amber-200">{a.title}</div>
+        <button onClick={onClose} className="rounded bg-white/10 px-2 py-1 text-sm">Zamknij</button>
+      </div>
+      <p className="mt-2 text-sm leading-snug">{a.text}</p>
+      <div className="mt-1 text-xs text-emerald-100/60">Pewność: {a.confidence}</div>
     </div>
   );
 }

@@ -17,3 +17,18 @@ export interface Contract {
   /** Rozgrywający: pierwszy z drużyny kontraktu, który zadeklarował ostateczną odmianę. */
   declarer: Seat;
 }
+
+const SYMBOL: Record<Strain, string> = { C: "♣", D: "♦", H: "♥", S: "♠", NT: "BA" };
+
+/** Etykieta odzywki po polsku: „pas”, „X”, „XX”, „1♣”, „3BA”. */
+export function bidLabel(bid: Bid): string {
+  if (bid.kind === "pass") return "pas";
+  if (bid.kind === "double") return "X";
+  if (bid.kind === "redouble") return "XX";
+  return `${bid.level}${SYMBOL[bid.strain]}`;
+}
+
+/** Etykieta kontraktu z modyfikatorem, np. „4♠X”. */
+export function contractLabel(c: { level: Level; strain: Strain; modifier: "" | "X" | "XX" }): string {
+  return bidLabel({ kind: "contract", level: c.level, strain: c.strain }) + c.modifier;
+}

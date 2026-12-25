@@ -144,6 +144,27 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
       if (err) send(socket, { type: "error", message: err });
       return;
     }
+    if (msg.type === "training") {
+      const err = await room.setTraining(msg.on);
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
+    if (msg.type === "reveal") {
+      const err = await room.reveal(conn.token, msg.scope, msg.on);
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
+    if (msg.type === "undo" || msg.type === "retry") {
+      const err = msg.type === "undo" ? await room.undo() : await room.retry();
+      if (err) send(socket, { type: "error", message: err });
+      return;
+    }
+    if (msg.type === "ask") {
+      const res = await room.ask(conn.token, msg.kind, msg.index);
+      if (typeof res === "string") send(socket, { type: "error", message: res });
+      else send(socket, { type: "advice", kind: msg.kind, advice: res });
+      return;
+    }
     const err = await room.submit(conn.token, msg);
     if (err) send(socket, { type: "error", message: err });
   }

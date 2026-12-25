@@ -1,2 +1,4 @@
-// Trener: co jest zalecane. Bez I/O. Patrz docs/RULES.md (legalność jest w engine).
-export const TUTOR_STAGE = 0;
+// Trener: co jest zalecane. Bez I/O. Legalność jest w @brydz/engine (docs/RULES.md).
+export * from "./hand.js";
+export * from "./system.js";
+export * from "./advise.js";

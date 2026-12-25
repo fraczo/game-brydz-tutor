@@ -59,3 +59,26 @@ Nie dotyczy: silnik nie dopuszcza renonsu (§4.5).
 ## 7. Co silnik zapisuje
 - Seed rozdania, dziennik komend, dziennik zdarzeń.
 - Każde rozdanie: rozdający, strefy, licytacja, kontrakt, rozgrywający, zagrania, lewy, wynik.
+
+## 8. System licytacyjny: wersja szkoleniowa (v0)
+Trener i boty korzystają z reguł w `packages/tutor/src/system.ts`. **Wersja v0 wymaga zatwierdzenia przez osobę grającą Wspólny Język.** Do tego czasu opisy i wartości są robocze.
+
+Punkty:
+- **PH** (punkty honorowe): A=4, K=3, Q=2, J=1.
+- **PC** (punkty do licytacji): PH + 1 za każdą kartę ponad czwartą w kolorze.
+- **Układ zrównoważony**: 4-3-3-3, 4-4-3-2, albo 5-3-3-2 z piątką w karo lub trefl.
+
+Otwarcia (pierwsza odzywka w licytacji):
+| Odzywka | Zakres |
+|---|---|
+| 1BA | 15–17 PC, układ zrównoważony |
+| 1♣ | 18+ PC, dowolny układ, silna i forsująca (partner odpowiada 1♦ z 0–7 PC) |
+| 1♦ | 12–17 PC, 4+ karty w karo, bez piątki w kierach lub pikach, nie zrównoważona |
+| 1♥ / 1♠ | 12–17 PC, 5+ kart, w starszym kolorze jeśli obydwa |
+| pas | poniżej 12 PC |
+
+Odpowiedzi (wybrane): Stayman 2♣ (8+ PC, 4 karty w starszym kolorze), 3BA (10–15 PC, bez czwartej w starszym), podbicie w starszym kolorze (3+ karty, 6–9 PC), nowy kolor na poziomie jeden (6+ PC, 4 karty), 1BA bez dopasowania (6–10 PC), negatywna 1♦ po 1♣ (0–7 PC).
+
+Zakres poza v0 (trener mówi „brak opisu”): bloki, interwencje przeciwników, rebidy otwierającego, transfery, Blackwood, konwencje obronne.
+
+Zasada: znaczenie cudzej odzywki zależy od kontekstu i odzywki, nigdy od ręki mówiącego.

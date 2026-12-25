@@ -40,3 +40,14 @@ Strony: `/stol/?r=KOD` (tablet), `/graj/?r=KOD` (telefon).
 
 ## Kolejka i zapis
 Każda komenda przechodzi przez sekwencyjną kolejkę pokoju. Najpierw zapis w SQLite, potem zmiana stanu i rozgłoszenie. Boty wykonują ruchy tą samą kolejką.
+
+## Tryb treningowy i podpowiedzi (etap 3)
+| Komunikat | Kto | Opis |
+|---|---|---|
+| `training` `{on}` | każdy | Włącza lub wyłącza tryb treningowy (wyłączenie zdejmuje odsłonięcia) |
+| `reveal` `{scope: self｜all, on}` | telefon / każdy | Odsłonięcie ręki (tylko w treningu) |
+| `undo` | każdy | Cofa ostatnią decyzję, rozdanie oznaczane „z cofnięciem” (tylko w treningu) |
+| `retry` | każdy | Powtórka: te same karty od początku licytacji (tylko w treningu) |
+| `ask` `{kind: hint｜why｜meaning, index?}` | telefon z miejscem | Odpowiedź `advice` tylko do pytającego |
+
+`advice` zawiera `title`, `text`, `confidence` (wysoka / średnia / niska) i `ruleId`. Trener dostaje wyłącznie `KnowledgeContext` tego miejsca (ADR-0001).

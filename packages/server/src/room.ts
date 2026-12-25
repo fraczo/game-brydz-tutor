@@ -1,13 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { cardId, SEATS, type Seat, type KnowledgeContext } from "@brydz/core";
+import { cardId, SEATS, type Seat } from "@brydz/core";
 import {
-  bidLabel, legalBids, legalPlays, newDeal, reduce, replay, type Command, type DealState, type Event,
+  legalBids, legalPlays, newDeal, reduce, replay, type Command, type DealConfig, type DealState, type Event,
   type Rubber, type ScoringMode,
 } from "@brydz/engine";
 import { decideBid, decidePlay } from "@brydz/bots";
-import type { ClientMessage } from "@brydz/protocol";
+import { adviseCard, explainCall, meaningOf, recommendCall, type Advice } from "@brydz/tutor";
+import type { AskKind, ClientMessage } from "@brydz/protocol";
 import type { Store } from "./db.js";
-import { actingSeat } from "./views.js";
+import { actingSeat, knowledgeOf } from "./views.js";
 
 export interface SeatState {
   controller: "human" | "bot";
@@ -24,6 +25,8 @@ export interface RoomOptions {
   seats?: Seats;
   /** Robr na początku bieżącego rozdania (nowy pokój: null). */
   startRubber?: Rubber | null;
+  training?: boolean;
+  tainted?: boolean;
   /** Opóźnienie ruchu bota (ms). Testy ustawiają 0. */
   botDelayMs?: number;
   /** Wywoływane po każdej zmianie stanu (rozgłoszenie). */
@@ -49,20 +52,21 @@ export class Room {
   readonly seed: string;
   seats: Seats;
   state: DealState;
+  /** Robr, z którym zaczęło się bieżące rozdanie (potrzebny do odtworzenia). */
+  startRubber: Rubber | null;
+  training: boolean;
+  /** Rozdanie cofane lub powtarzane w treningu. */
+  tainted: boolean;
+  /** Miejsca, których ręce są odsłonięte (tylko w treningu). */
+  readonly revealed = new Set<Seat>();
   private seq = 0;
   private queue: Promise<unknown> = Promise.resolve();
   private botPending = false;
   private online = new Set<Seat>();
   private readonly botDelayMs: number;
   private readonly onChange: (room: Room) => void;
-  /** Robr, z którym zaczęło się bieżące rozdanie (potrzebny do odtworzenia). */
-  startRubber: Rubber | null;
 
-  constructor(
-    opts: RoomOptions,
-    private readonly store: Store | null,
-    state?: DealState,
-  ) {
+  constructor(opts: RoomOptions, private readonly store: Store | null, state?: DealState) {
     this.code = opts.code;
     this.scoring = opts.scoring;
     this.seed = opts.seed;
@@ -70,7 +74,13 @@ export class Room {
     this.botDelayMs = opts.botDelayMs ?? BOT_DELAY_MS;
     this.onChange = opts.onChange;
     this.startRubber = opts.startRubber ?? null;
+    this.training = opts.training ?? false;
+    this.tainted = opts.tainted ?? false;
     this.state = state ?? newDeal({ seed: this.seed, boardNo: 1, scoring: this.scoring }, this.startRubber);
+  }
+
+  private get config(): DealConfig {
+    return { seed: this.seed, boardNo: this.state.config.boardNo, scoring: this.scoring };
   }
 
   setOnline(seat: Seat, on: boolean): void {
@@ -88,7 +98,7 @@ export class Room {
     return SEATS.find((s) => this.seats[s].token === token) ?? null;
   }
 
-  /** Sterowanie ruchem w danej chwili: dziadkiem steruje rozgrywający. */
+  /** Kto steruje ruchem w danej chwili: dziadkiem steruje rozgrywający. */
   controllerOfTurn(): "human" | "bot" | null {
     const s = this.state;
     if (s.turn === null) return null;
@@ -96,7 +106,7 @@ export class Room {
     return this.seats[seat].controller;
   }
 
-  /** Wykonuje ruch człowieka: sprawdza, kto steruje miejscem, potem komenda przez kolejkę. */
+  /** Ruch człowieka: sprawdza, kto steruje miejscem, potem komenda przez kolejkę. */
   submit(token: string | null, msg: ClientMessage): Promise<string | null> {
     return this.enqueue(() => {
       const actor = this.seatOfToken(token);
@@ -113,25 +123,23 @@ export class Room {
         cmd = { type: "play", actor, seat, cardId: msg.cardId };
       }
       if (!cmd) return "nieobsługiwana komenda";
-      const events = this.apply(cmd);
-      const rejection = events.find((e) => e.type === "rejected");
+      const rejection = this.apply(cmd).find((e) => e.type === "rejected");
       if (rejection && rejection.type === "rejected") return rejection.reason;
       this.afterChange();
       return null;
     });
   }
 
-  /** Nowe rozdanie po zakończonym. Numer rozdania rośnie, robr jest kontynuowany. */
+  /** Nowe rozdanie po zakończonym. Numer rośnie, robr jest kontynuowany. */
   nextDeal(): Promise<string | null> {
     return this.enqueue(() => {
       if (this.state.phase !== "finished" && this.state.phase !== "passed_out") return "rozdanie trwa";
       const rubber = this.state.rubber;
       this.startRubber = rubber;
-      this.state = newDeal(
-        { seed: this.seed, boardNo: this.state.config.boardNo + 1, scoring: this.scoring },
-        rubber,
-      );
+      this.state = newDeal({ seed: this.seed, boardNo: this.state.config.boardNo + 1, scoring: this.scoring }, rubber);
       this.seq = 0;
+      this.tainted = false;
+      this.revealed.clear();
       this.persistRoom();
       this.afterChange();
       return null;
@@ -155,6 +163,126 @@ export class Room {
       this.afterChange();
       return null;
     });
+  }
+
+  /** Tryb treningowy: włączenie i wyłączenie (wyłączenie zdejmuje odsłonięcia). */
+  setTraining(on: boolean): Promise<string | null> {
+    return this.enqueue(() => {
+      this.training = on;
+      if (!on) this.revealed.clear();
+      this.persistRoom();
+      this.afterChange();
+      return null;
+    });
+  }
+
+  /** Odsłonięcie własnej ręki (telefon) albo wszystkich (gospodarz). Tylko w treningu. */
+  reveal(token: string | null, scope: "self" | "all", on: boolean): Promise<string | null> {
+    return this.enqueue(() => {
+      if (!this.training) return "odsłanianie działa tylko w treningu";
+      if (scope === "all") {
+        if (on) SEATS.forEach((s) => this.revealed.add(s));
+        else this.revealed.clear();
+      } else {
+        const seat = this.seatOfToken(token);
+        if (!seat) return "nie masz miejsca przy stole";
+        if (on) this.revealed.add(seat);
+        else this.revealed.delete(seat);
+      }
+      this.afterChange();
+      return null;
+    });
+  }
+
+  /** Cofnięcie ostatniej decyzji (tylko w treningu). Dziennik jest obcinany, stan odtwarzany. */
+  undo(): Promise<string | null> {
+    return this.enqueue(() => {
+      if (!this.training) return "cofanie działa tylko w treningu";
+      const log = this.state.log;
+      if (log.length === 0) return "nic do cofnięcia";
+      const kept = log.slice(0, -1);
+      this.store?.truncateCommands(this.code, this.state.config.boardNo, kept.length);
+      this.store?.deleteResult(this.code, this.state.config.boardNo);
+      this.state = replay(this.config, kept, this.startRubber);
+      this.seq = kept.length;
+      this.tainted = true;
+      this.persistRoom();
+      this.afterChange();
+      return null;
+    });
+  }
+
+  /** Powtórka rozdania: te same karty od początku licytacji (tylko w treningu). */
+  retry(): Promise<string | null> {
+    return this.enqueue(() => {
+      if (!this.training) return "powtórka działa tylko w treningu";
+      this.store?.clearCommands(this.code, this.state.config.boardNo);
+      this.store?.deleteResult(this.code, this.state.config.boardNo);
+      this.state = newDeal(this.config, this.startRubber);
+      this.seq = 0;
+      this.tainted = true;
+      this.persistRoom();
+      this.afterChange();
+      return null;
+    });
+  }
+
+  /**
+   * Porada dla pytającego miejsca. Zwraca odpowiedź albo komunikat błędu.
+   * Trener dostaje tylko KnowledgeContext tego miejsca (ADR-0001).
+   */
+  ask(token: string | null, kind: AskKind, index?: number): Promise<Advice | string> {
+    return this.enqueue((): Advice | string => {
+      const seat = this.seatOfToken(token);
+      if (!seat) return "nie masz miejsca przy stole";
+      const s = this.state;
+      if (kind === "hint") {
+        const acting = actingSeat(s, seat);
+        if (!acting) return "to nie twoja kolej";
+        const k = knowledgeOf(s, acting);
+        if (s.phase === "bidding") return recommendCall(k, legalBids(s.config.dealer, s.auction, acting));
+        if (s.phase === "playing") {
+          const legal = legalPlays(s.hands[acting], s.trick).map(cardId);
+          return adviseCard(k, acting, k.ownHand, legal);
+        }
+        return "rozdanie nie trwa";
+      }
+      if (kind === "meaning") {
+        if (index === undefined || !s.auction[index]) return "nie ma takiej odzywki";
+        return meaningOf(knowledgeOf(s, seat), index);
+      }
+      return this.explainLast(seat);
+    });
+  }
+
+  /** „Dlaczego?”: wyjaśnienie ostatniej własnej decyzji w tym rozdaniu, z wiedzą z chwili tej decyzji. */
+  private explainLast(seat: Seat): Advice | string {
+    const s = this.state;
+    const log = s.log;
+    let i = log.length - 1;
+    while (i >= 0) {
+      const cmd = log[i]!;
+      if (cmd.type === "bid" ? cmd.seat === seat : cmd.actor === seat) break;
+      i--;
+    }
+    if (i < 0) return "Jeszcze nie wykonałeś ruchu w tym rozdaniu.";
+    const cmd = log[i]!;
+    const before = replay(this.config, log.slice(0, i), this.startRubber);
+    if (cmd.type === "bid") {
+      return { ...explainCall(knowledgeOf(before, seat), cmd.bid), title: "Dlaczego ta odzywka?" };
+    }
+    const legal = legalPlays(before.hands[cmd.seat], before.trick).map(cardId);
+    const advice = adviseCard(knowledgeOf(before, cmd.seat), cmd.seat, before.hands[cmd.seat].map(cardId), legal);
+    const same = advice.cardId === cmd.cardId;
+    const prefix = same
+      ? "Zgadza się z podpowiedzią. "
+      : `Zalecałem ${advice.cardId ?? "inną kartę"}, a zagrałeś ${cmd.cardId}. `;
+    return { ...advice, title: "Dlaczego ta karta?", text: prefix + advice.text };
+  }
+
+  /** Wykonuje ruchy botów, dopóki kolej należy do bota (kolejka). */
+  kick(): void {
+    this.scheduleBot();
   }
 
   /** Czeka, aż kolejka będzie pusta (testy). */
@@ -187,11 +315,6 @@ export class Room {
     this.scheduleBot();
   }
 
-  /** Uruchamia ruchy botów, jeśli kolej należy do bota (start pokoju, odtworzenie). */
-  kick(): void {
-    this.scheduleBot();
-  }
-
   /** Jeśli kolej należy do bota, planuje jego ruch przez kolejkę. */
   private scheduleBot(): void {
     if (this.botPending || this.controllerOfTurn() !== "bot") return;
@@ -212,31 +335,15 @@ export class Room {
     const seat = s.turn!;
     if (s.phase === "bidding") {
       const legal = legalBids(s.config.dealer, s.auction, seat);
-      this.apply({ type: "bid", seat, bid: decideBid(this.knowledge(seat), legal) });
+      this.apply({ type: "bid", seat, bid: decideBid(knowledgeOf(s, seat), legal) });
     } else if (s.phase === "playing") {
       const actor = seat === s.dummy ? s.contract!.declarer : seat;
       const legal = legalPlays(s.hands[seat], s.trick).map(cardId);
-      const chosen = decidePlay(this.knowledge(seat), legal);
-      this.apply({ type: "play", actor, seat, cardId: chosen });
+      this.apply({ type: "play", actor, seat, cardId: decidePlay(knowledgeOf(s, seat), legal) });
     }
   }
 
-  /** KnowledgeContext bota: tylko to, co wie jego miejsce (ADR-0001). */
-  knowledge(seat: Seat): KnowledgeContext {
-    const s = this.state;
-    const dummyHand = s.dummyRevealed && s.dummy ? s.hands[s.dummy].map(cardId) : null;
-    return {
-      seat,
-      ownHand: s.hands[seat].map(cardId),
-      dummyHand,
-      auction: s.auction.map((e) => bidLabel(e.bid)),
-      play: s.completedTricks.flat().map((p) => cardId(p.card)),
-      board: { dealer: s.config.dealer, vulnerable: (["NS", "EW"] as const).filter((side) => s.vulnerable[side]) },
-    };
-  }
-
-  /** Zapisuje pokój (miejsca, numer rozdania, robr startowy). */
-  persistRoom(): void {
+  private persistRoom(): void {
     this.store?.saveRoom({
       code: this.code,
       seed: this.seed,
@@ -244,7 +351,14 @@ export class Room {
       boardNo: this.state.config.boardNo,
       seats: this.seats,
       startRubber: this.startRubber,
+      training: this.training,
+      tainted: this.tainted,
     });
+  }
+
+  /** Zapisuje pokój (miejsca, numer rozdania, robr startowy, tryb). */
+  save(): void {
+    this.persistRoom();
   }
 
   /** Odtwarza pokój z dziennika (start serwera). */
@@ -256,4 +370,3 @@ export class Room {
     return room;
   }
 }
-
