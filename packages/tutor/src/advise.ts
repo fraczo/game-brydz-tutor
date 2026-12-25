@@ -1,4 +1,4 @@
-import { bidLabel, parseCard, partnerOf, sideOf, trickWinner, trumpOf, type Bid, type KnowledgeContext, type Seat } from "@brydz/core";
+import { bidLabel, cardSymbol, parseCard, partnerOf, sideOf, trickWinner, trumpOf, type Bid, type KnowledgeContext, type Seat } from "@brydz/core";
 import { analyzeHand, describeHand } from "./hand.js";
 import { RULES, type CallContext, type Rule } from "./system.js";
 
@@ -126,7 +126,7 @@ export function adviseCard(k: KnowledgeContext, seat: Seat, hand: readonly strin
     const longest = suits.sort((a, b) => counts[b]! - counts[a]!)[0];
     const pick = legal.filter((id) => id[0] === longest).sort(byRank)[0] ?? [...legal].sort(byRank)[0]!;
     return {
-      title: `Zalecam: ${pick}`,
+      title: `Zalecam: ${cardSymbol(pick)}`,
       cardId: pick,
       text: "Atakuję najniższą kartą z najdłuższego koloru, bez atutów. Zwykle to bezpieczny początek, zanim zobaczę rękę dziadka.",
       confidence: "średnia",
@@ -140,7 +140,7 @@ export function adviseCard(k: KnowledgeContext, seat: Seat, hand: readonly strin
   const lowest = [...legal].sort(byRank)[0]!;
   if (partnerWinning) {
     return {
-      title: `Zalecam: ${lowest}`,
+      title: `Zalecam: ${cardSymbol(lowest)}`,
       cardId: lowest,
       text: `Partner bierze lewę, więc dokładam najniższą kartą, żeby nie oddać wartościowej karty.`,
       confidence: "średnia",
@@ -152,7 +152,7 @@ export function adviseCard(k: KnowledgeContext, seat: Seat, hand: readonly strin
     .sort(byRank);
   if (winning.length > 0) {
     return {
-      title: `Zalecam: ${winning[0]}`,
+      title: `Zalecam: ${cardSymbol(winning[0]!)}`,
       cardId: winning[0],
       text: "Mogę wziąć lewę najniższą kartą, która bije. Biorę lewę tanio.",
       confidence: "średnia",
@@ -160,7 +160,7 @@ export function adviseCard(k: KnowledgeContext, seat: Seat, hand: readonly strin
     };
   }
   return {
-    title: `Zalecam: ${lowest}`,
+    title: `Zalecam: ${cardSymbol(lowest)}`,
     cardId: lowest,
     text: "Nie mogę wziąć lewy, więc zagrywam najniższą kartę i nie oddaję wartości.",
     confidence: "średnia",

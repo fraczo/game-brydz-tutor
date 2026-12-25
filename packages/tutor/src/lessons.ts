@@ -1,4 +1,4 @@
-import { bidLabel, type Bid, type KnowledgeContext, type Seat, type Strain } from "@brydz/core";
+import { bidLabel, cardSymbol, type Bid, type KnowledgeContext, type Seat, type Strain } from "@brydz/core";
 import { analyzeHand, describeHand } from "./hand.js";
 import { adviseCard, explainCall, recommendCall } from "./advise.js";
 
@@ -180,6 +180,6 @@ export function checkLesson(id: string, answer: LessonAnswer): LessonResult | nu
   const advice = adviseCard(k, "W", ex.hand, ex.options);
   const right = advice.cardId ?? ex.options[0]!;
   return answer === right
-    ? { correct: true, text: `Zgadza się: ${right}. ${advice.text}` }
-    : { correct: false, text: `Nie tym razem: prawidłowo ${right}. ${advice.text}` };
+    ? { correct: true, text: `Zgadza się: ${cardSymbol(right)}. ${advice.text}` }
+    : { correct: false, text: `Nie tym razem: prawidłowo ${cardSymbol(right)}. ${advice.text}` };
 }

@@ -27,6 +27,13 @@ export function parseCard(id: string): Card {
   return { suit, rank: rank as Rank };
 }
 
+const SUIT_SYMBOL: Record<Suit, string> = { C: "♣", D: "♦", H: "♥", S: "♠" };
+
+/** Karta w tekście dla gracza: „HA” → „A♥”, „CT” → „10♣”. Identyfikatorów nie pokazujemy (DK to nie dama karo). */
+export function cardSymbol(id: string): string {
+  return `${id.slice(1).replace("T", "10")}${SUIT_SYMBOL[id[0] as Suit]}`;
+}
+
 /** Wszystkie 52 karty w ustalonej kolejności. */
 export function fullDeck(): Card[] {
   const out: Card[] = [];

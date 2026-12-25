@@ -128,6 +128,7 @@ describe("podpowiedź zagrania", () => {
       ["HA", "HJ", "H2"],
     );
     expect(a.cardId).toBe("HJ");
+    expect(a.title).toBe("Zalecam: J♥");
   });
 
   it("atak: najniższa z najdłuższego koloru", () => {
