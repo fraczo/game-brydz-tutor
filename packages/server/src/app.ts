@@ -168,6 +168,8 @@ export async function buildServer(opts: AppOptions): Promise<{ app: FastifyInsta
       conn.token = room.seats[msg.seat].token;
       room.setOnline(msg.seat, true);
       send(socket, { type: "joined", roomCode: room.code, token: conn.token, seat: msg.seat });
+      // Rozgłoszenie z setSeat poszło, zanim połączenie dostało token: bez tego telefon nie widzi swojego miejsca do następnego ruchu.
+      broadcast(room);
       return;
     }
     if (msg.type === "set_controller") {
